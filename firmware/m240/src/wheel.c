@@ -132,16 +132,20 @@ static void exit_lowpower(void)
 
 static void wheel_isr(const struct device *port, struct gpio_callback *gcb, uint32_t pins)
 {
+	/* The timer callbacks below change the same state from the system timer interrupt, which
+	 * has a higher priority than this GPIO interrupt */
+	unsigned int key = irq_lock();
+
 	STAT_INC(wheel_irq);
-	if (!enabled) {
-		return;
+	if (enabled) {
+		if (lowpower) {
+			exit_lowpower();
+			k_busy_wait(3); /* let freshly enabled pull-ups settle */
+		}
+		process(read_pins(), false);
+		k_timer_start(&idle_timer, K_MSEC(WHEEL_IDLE_MS), K_NO_WAIT);
 	}
-	if (lowpower) {
-		exit_lowpower();
-		k_busy_wait(3); /* let freshly enabled pull-ups settle */
-	}
-	process(read_pins(), false);
-	k_timer_start(&idle_timer, K_MSEC(WHEEL_IDLE_MS), K_NO_WAIT);
+	irq_unlock(key);
 }
 
 static void idle_expiry(struct k_timer *t)

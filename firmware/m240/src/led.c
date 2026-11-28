@@ -33,17 +33,12 @@ static const struct pwm_dt_spec led_drv = PWM_DT_SPEC_GET(ZEPHYR_USER);
 
 static bool hw_ready;
 
-static void hw_on_wave(uint32_t period_ns, uint32_t pulse_ns)
+static void hw_on(void)
 {
 	if (hw_ready) {
 		gpio_pin_set_dt(&led_en, 1);
-		pwm_set_dt(&led_drv, period_ns, pulse_ns);
+		pwm_set_dt(&led_drv, PERIOD_NS, PULSE_NS);
 	}
-}
-
-static void hw_on(void)
-{
-	hw_on_wave(PERIOD_NS, PULSE_NS);
 }
 
 static void hw_off(void)
@@ -54,67 +49,8 @@ static void hw_off(void)
 	}
 }
 #else
-static void hw_on_wave(uint32_t period_ns, uint32_t pulse_ns) {}
 static void hw_on(void) {}
 static void hw_off(void) {}
-#endif
-
-#if IS_ENABLED(CONFIG_M240_LED_AB_TEST)
-/* Brightness A/B test (mouse.conf: CONFIG_M240_LED_AB_TEST). Repeats:
- *   A lit on_ms -> dark gap_ms -> B lit on_ms -> dark long_gap_ms
- * A debugger may rewrite the waveform/timing fields over SWD at any time (tools/ledab.py);
- * they are re-read at every phase. Normal LED patterns are suppressed while it runs. */
-struct led_ab {
-	uint32_t magic; /* 'LEDA' */
-	uint32_t enable;
-	uint32_t a_period_us, a_pulse_us;
-	uint32_t b_period_us, b_pulse_us;
-	uint32_t on_ms, gap_ms, long_gap_ms;
-	uint32_t cycles; /* incremented by the firmware */
-};
-volatile struct led_ab led_ab = {
-	.magic = 0x4C454441, .enable = 1,
-	.a_period_us = 1000, .a_pulse_us = 500,   /* A: 1 kHz, 50 % */
-	.b_period_us = 1000, .b_pulse_us = 900,   /* B: 1 kHz, 90 % */
-	.on_ms = 3000, .gap_ms = 1000, .long_gap_ms = 6000,
-};
-static int ab_phase;
-
-static void ab_fn(struct k_work *w);
-static K_WORK_DELAYABLE_DEFINE(ab_work, ab_fn);
-
-static void ab_fn(struct k_work *w)
-{
-	uint32_t delay;
-
-	if (!led_ab.enable) {
-		hw_off();
-		ab_phase = 0;
-		k_work_reschedule(&ab_work, K_MSEC(500));
-		return;
-	}
-	switch (ab_phase) {
-	case 0:
-		hw_on_wave(led_ab.a_period_us * 1000U, led_ab.a_pulse_us * 1000U);
-		delay = led_ab.on_ms;
-		break;
-	case 1:
-		hw_off();
-		delay = led_ab.gap_ms;
-		break;
-	case 2:
-		hw_on_wave(led_ab.b_period_us * 1000U, led_ab.b_pulse_us * 1000U);
-		delay = led_ab.on_ms;
-		break;
-	default:
-		hw_off();
-		led_ab.cycles++;
-		delay = led_ab.long_gap_ms;
-		break;
-	}
-	ab_phase = (ab_phase + 1) % 4;
-	k_work_reschedule(&ab_work, K_MSEC(delay));
-}
 #endif
 
 struct pattern {
@@ -123,6 +59,7 @@ struct pattern {
 	int8_t repeats; /* number of on-flashes, -1 = until changed */
 };
 
+/* The Kconfig ranges of these mouse.conf options fit the field types */
 static const struct pattern patterns[] = {
 	[LED_OFF] = {0, 0, 0},
 	[LED_PAIRING] = {CONFIG_M240_LED_PAIRING_ON_MS, CONFIG_M240_LED_PAIRING_OFF_MS, -1},
@@ -147,20 +84,11 @@ static void apply_fn(struct k_work *w);
 static K_WORK_DELAYABLE_DEFINE(step_work, step_fn);
 static K_WORK_DEFINE(apply_work, apply_fn);
 
-static bool ab_active(void)
-{
-#if IS_ENABLED(CONFIG_M240_LED_AB_TEST)
-	return led_ab.enable;
-#else
-	return false;
-#endif
-}
-
 static void step_fn(struct k_work *w)
 {
 	const struct pattern *p = &patterns[current];
 
-	if (current == LED_OFF || ab_active()) {
+	if (current == LED_OFF) {
 		return;
 	}
 	if (lit) {
@@ -184,7 +112,15 @@ static void apply_fn(struct k_work *w)
 {
 	enum led_mode mode = (enum led_mode)atomic_get(&requested);
 
-	if (mode == current || ab_active()) {
+	/* Patterns turned off in mouse.conf: no low-battery flashes = the normal connected light,
+	 * no connected light = none */
+	if (mode == LED_LOW_BATTERY && patterns[mode].repeats == 0) {
+		mode = LED_CONNECTED;
+	}
+	if (patterns[mode].on_ms == 0) {
+		mode = LED_OFF;
+	}
+	if (mode == current) {
 		return;
 	}
 	k_work_cancel_delayable(&step_work);
@@ -209,9 +145,6 @@ void led_off_now(void)
 	/* Synchronous variant for the power-off path (caller runs on the system work queue) */
 	atomic_set(&requested, LED_OFF);
 	k_work_cancel_delayable(&step_work);
-#if IS_ENABLED(CONFIG_M240_LED_AB_TEST)
-	k_work_cancel_delayable(&ab_work);
-#endif
 	current = LED_OFF;
 	lit = false;
 	hw_off();
@@ -231,10 +164,6 @@ int led_init(void)
 	}
 	hw_ready = true;
 	hw_off();
-#endif
-#if IS_ENABLED(CONFIG_M240_LED_AB_TEST)
-	LOG_WRN("LED brightness A/B test mode active (CONFIG_M240_LED_AB_TEST)");
-	k_work_reschedule(&ab_work, K_SECONDS(2));
 #endif
 	return 0;
 }

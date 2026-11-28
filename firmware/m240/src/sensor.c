@@ -48,7 +48,7 @@ static bool present;
 
 static inline void half_period(void)
 {
-	/* ~0.5 us; keeps SCLK around 1 MHz regardless of compiler optimisation */
+	/* At least 1 us per half period: SCLK at most ~500 kHz, whatever the compiler optimisation */
 	k_busy_wait(1);
 }
 

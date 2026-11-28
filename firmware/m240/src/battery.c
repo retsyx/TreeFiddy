@@ -75,9 +75,6 @@ uint8_t battery_level_pct(int mv)
 		{1200, 40},  {1150, 30}, {1100, 20}, {1050, 10}, {1000, 5},  {950, 0},
 	};
 
-	if (mv < 0) {
-		return 100;
-	}
 	for (size_t i = 0; i < ARRAY_SIZE(curve); i++) {
 		if (mv >= curve[i].mv) {
 			if (i == 0) {

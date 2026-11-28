@@ -88,6 +88,9 @@ comment "Power and connection management"
 config M240_DEEP_SLEEP
 	bool "Enter System OFF when idle (wake on button / motion / wheel)"
 	default y
+	help
+	  n = stay awake: when advertising times out the mouse keeps advertising as before (pairing
+	  mode stays open) and only turns the LED off; an idle connection stays up.
 
 config M240_IDLE_SLEEP_S
 	int "Seconds without user input (while connected) before deep sleep"
@@ -134,34 +137,45 @@ config M240_LED_ON_WAKE
 config M240_LED_PAIRING_ON_MS
 	int "Pairing mode blink: on time (ms)"
 	default 150
+	range 1 60000
 
 config M240_LED_PAIRING_OFF_MS
 	int "Pairing mode blink: off time (ms)"
 	default 150
+	range 1 60000
 
 config M240_LED_RECONNECT_ON_MS
 	int "Reconnecting blink: on time (ms)"
 	default 100
+	range 1 60000
 
 config M240_LED_RECONNECT_OFF_MS
 	int "Reconnecting blink: off time (ms)"
 	default 900
+	range 1 60000
 
 config M240_LED_CONNECTED_MS
 	int "Solid LED time after connecting (ms, 0 = none)"
 	default 2000
+	range 0 60000
 
 config M240_LED_LOWBAT_FLASHES
-	int "Low battery: number of quick flashes after connecting"
+	int "Low battery: number of quick flashes after connecting (0 = none)"
 	default 5
+	range 0 100
+	help
+	  The flashes replace the solid "connected" light. 0 = no low-battery indication: the
+	  connected light is shown as with a good battery.
 
 config M240_LED_LOWBAT_ON_MS
 	int "Low battery flash on time (ms)"
 	default 100
+	range 1 60000
 
 config M240_LED_LOWBAT_OFF_MS
 	int "Low battery flash off time (ms)"
 	default 150
+	range 1 60000
 
 comment "Battery"
 
@@ -182,18 +196,12 @@ config M240_DEBUG_LOG
 	bool "Debug logging over SEGGER RTT"
 	default y
 	help
-	  n = release build: no logging subsystem and no RTT buffers (smaller image, less RAM,
-	  no periodic log-thread wake-ups). tools/fw.sh --release sets n for a single build.
+	  n = release build: no logging subsystem, no RTT buffers and no activity counters
+	  (m240_stats, tools/stats.py): smaller image, less RAM, no periodic log-thread wake-ups.
+	  tools/fw.sh --release sets n for a single build.
 
 config M240_SENSOR_DEBUG
 	bool "Log sensor status every 2 s"
-
-config M240_LED_AB_TEST
-	bool "LED brightness A/B test mode"
-	help
-	  Replaces the normal LED patterns with a repeating "A lit, short gap, B lit, long gap"
-	  sequence whose waveforms can be changed over SWD (tools/ledab.py), to compare drive
-	  settings by eye.
 
 endmenu
 

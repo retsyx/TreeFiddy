@@ -35,6 +35,7 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 #define DEVICE_NAME_LEN (sizeof(DEVICE_NAME) - 1)
 
 #define MAX_INFLIGHT     2
+#define REPORT_RETRY     K_MSEC(10)    /* resend after a failed notification (e.g. no buffer) */
 #define SEC_TIMEOUT_S    15            /* reconnect mode: drop links that never encrypt */
 #define ADV_FAST_S       CONFIG_M240_ADV_FAST_S        /* mouse.conf */
 #define ADV_FAST_MIN     0x0020        /* 20 ms */
@@ -45,6 +46,9 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 #define LOW_BATTERY_PCT  CONFIG_M240_LOW_BATTERY_PCT            /* mouse.conf */
 #define WDT_TIMEOUT_MS   20000         /* fed from the system work queue every WDT_FEED */
 #define WDT_FEED         K_SECONDS(5)
+/* Release builds: before starting this image, MCUboot waits 50 ms + BOOT_FIRMWARE_LOADER_DETECT_DELAY
+ * (sysbuild/mcuboot/prj.conf) while the bottom button is held, so a press seen at boot is that old */
+#define BOOT_BUTTON_WAIT_MS (IS_ENABLED(CONFIG_BOOTLOADER_MCUBOOT) ? 1050 : 0)
 
 static const struct bt_data ad_pairing[] = {
 	BT_DATA_BYTES(BT_DATA_FLAGS, (BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR)),
@@ -87,6 +91,7 @@ static int32_t acc_x, acc_y, acc_w;
 static uint8_t sent_buttons;
 
 static void report_work_fn(struct k_work *w);
+static void report_retry_fn(struct k_work *w);
 static void adv_work_fn(struct k_work *w);
 static void adv_slow_fn(struct k_work *w);
 static void adv_timeout_fn(struct k_work *w);
@@ -100,6 +105,7 @@ static void wdt_feed_fn(struct k_work *w);
 static K_WORK_DEFINE(report_work, report_work_fn);
 static K_WORK_DEFINE(adv_work, adv_work_fn);
 static K_WORK_DEFINE(sleep_work, sleep_fn);
+static K_WORK_DELAYABLE_DEFINE(report_retry_work, report_retry_fn);
 static K_WORK_DELAYABLE_DEFINE(adv_slow_work, adv_slow_fn);
 static K_WORK_DELAYABLE_DEFINE(adv_timeout_work, adv_timeout_fn);
 static K_WORK_DELAYABLE_DEFINE(idle_work, idle_fn);
@@ -108,7 +114,9 @@ static K_WORK_DELAYABLE_DEFINE(pair_hold_work, pair_hold_fn);
 static K_WORK_DELAYABLE_DEFINE(battery_work, battery_fn);
 static K_WORK_DELAYABLE_DEFINE(wdt_work, wdt_feed_fn);
 
+#if IS_ENABLED(CONFIG_M240_DEBUG_LOG)
 volatile struct m240_stats m240_stats = {.magic = 0x54415453};
+#endif
 
 static const struct device *const wdt = DEVICE_DT_GET(DT_NODELABEL(wdt));
 static int wdt_channel = -1;
@@ -161,7 +169,10 @@ static void report_work_fn(struct k_work *w)
 			acc_x = acc_y = acc_w = 0;
 			sent_buttons = buttons;
 		} else {
+			/* e.g. no buffer free: nothing else may resubmit (a lost button release would
+			 * leave the button held on the host), so try again shortly */
 			LOG_WRN("hid_send: %d", err);
+			k_work_schedule(&report_retry_work, REPORT_RETRY);
 		}
 		return;
 	}
@@ -175,6 +186,11 @@ static void report_work_fn(struct k_work *w)
 	    atomic_get(&inflight) < MAX_INFLIGHT) {
 		k_work_submit(&report_work);
 	}
+}
+
+static void report_retry_fn(struct k_work *w)
+{
+	k_work_submit(&report_work);
 }
 
 void app_input_event(void)
@@ -253,48 +269,27 @@ static void adv_timeout_fn(struct k_work *w)
 		return;
 	}
 	LOG_INF("advertising timeout");
-	pairing_mode = false;
+	if (!IS_ENABLED(CONFIG_M240_DEEP_SLEEP)) {
+		/* Stay reachable: keep advertising as before (pairing mode stays open), LED off */
+		led_set(LED_OFF);
+		return;
+	}
 	k_work_submit(&sleep_work);
 }
 
 /* ------------------------------------------------------------------ bonding */
 
-struct bond_list {
-	bt_addr_le_t addr[CONFIG_BT_MAX_PAIRED];
-	int n;
-};
-
-static void bond_collect(const struct bt_bond_info *info, void *user_data)
+static void count_bond(const struct bt_bond_info *info, void *user_data)
 {
-	struct bond_list *l = user_data;
-
-	if (l->n < ARRAY_SIZE(l->addr)) {
-		bt_addr_le_copy(&l->addr[l->n++], &info->addr);
-	}
+	(*(int *)user_data)++;
 }
 
 static int bond_count(void)
 {
-	struct bond_list l = {0};
+	int n = 0;
 
-	bt_foreach_bond(BT_ID_DEFAULT, bond_collect, &l);
-	return l.n;
-}
-
-static void keep_only_bond(const bt_addr_le_t *keep)
-{
-	struct bond_list l = {0};
-
-	bt_foreach_bond(BT_ID_DEFAULT, bond_collect, &l);
-	for (int i = 0; i < l.n; i++) {
-		if (bt_addr_le_cmp(&l.addr[i], keep)) {
-			char s[BT_ADDR_LE_STR_LEN];
-
-			bt_addr_le_to_str(&l.addr[i], s, sizeof(s));
-			LOG_INF("removing old bond %s", s);
-			bt_unpair(BT_ID_DEFAULT, &l.addr[i]);
-		}
-	}
+	bt_foreach_bond(BT_ID_DEFAULT, count_bond, &n);
+	return n;
 }
 
 static enum bt_security_err pairing_accept(struct bt_conn *conn,
@@ -313,7 +308,6 @@ static void pairing_complete(struct bt_conn *conn, bool bonded)
 	LOG_INF("pairing complete (bonded=%d)", bonded);
 	if (bonded) {
 		pairing_mode = false;
-		keep_only_bond(bt_conn_get_dst(conn));
 	}
 }
 
@@ -336,7 +330,8 @@ static void enter_pairing_mode(void)
 	LOG_INF("pairing mode: forgetting previous host");
 	pairing_mode = true;
 	/* Forget the old host right away; otherwise it auto-reconnects as soon as we advertise
-	 * and occupies the only connection slot, so the new host never gets to pair. */
+	 * and occupies the only connection slot, so the new host never gets to pair. This also
+	 * frees the only bond slot (CONFIG_BT_MAX_PAIRED=1) for the new host. */
 	bt_unpair(BT_ID_DEFAULT, BT_ADDR_LE_ANY);
 	if (cur_conn) {
 		/* advertising restarts from disconnected() -> 'recycled' */
@@ -348,7 +343,9 @@ static void enter_pairing_mode(void)
 
 static void pair_hold_fn(struct k_work *w)
 {
-	enter_pairing_mode();
+	if (buttons_pair_pressed()) { /* still held: a release can race the timer */
+		enter_pairing_mode();
+	}
 }
 
 void app_pair_button(bool pressed)
@@ -584,12 +581,19 @@ int main(void)
 		LOG_ERR("bt_enable: %d", err);
 		return 0;
 	}
-	settings_load();
+	settings_load_subtree("bt"); /* config_init() has loaded the "m240" settings already */
 
 	int bonds = bond_count();
 
 	pairing_mode = (bonds == 0);
 	LOG_INF("bluetooth ready, %d bond(s)%s", bonds, pairing_mode ? " -> pairing mode" : "");
+
+	/* A press that woke the mouse was already down when buttons_init() read the buttons, so it
+	 * gave no edge: time the pairing-button hold from here, less what MCUboot has waited */
+	if (buttons_pair_pressed()) {
+		k_work_reschedule(&pair_hold_work,
+				  K_MSEC(MAX(CONFIG_M240_PAIR_HOLD_MS - BOOT_BUTTON_WAIT_MS, 0)));
+	}
 
 	battery_fn(NULL);
 	k_work_submit(&adv_work);

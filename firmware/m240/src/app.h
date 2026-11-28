@@ -12,7 +12,8 @@
 
 #define ZEPHYR_USER DT_PATH(zephyr_user)
 
-/* ---- activity counters (readable over SWD via the 'm240_stats' symbol, tools/stats.py) ---- */
+/* ---- activity counters, debug builds (readable over SWD via 'm240_stats', tools/stats.py) ---- */
+#if IS_ENABLED(CONFIG_M240_DEBUG_LOG)
 struct m240_stats {
 	uint32_t magic;        /* 'STAT' */
 	uint32_t motion_irq;   /* MOTION line (P0.17) interrupts */
@@ -26,6 +27,9 @@ struct m240_stats {
 };
 extern volatile struct m240_stats m240_stats;
 #define STAT_INC(field) (m240_stats.field++)
+#else
+#define STAT_INC(field) ((void)0)
+#endif
 
 /* ---- main.c: event sink for all input modules (callable from ISR) ---- */
 void app_input_event(void);          /* new input data available -> schedule report */
@@ -51,6 +55,7 @@ int cfg_get(enum cfg_id id);         /* callable from ISR */
 #define BTN_MIDDLE BIT(2)
 int buttons_init(void);
 uint8_t buttons_get(void);           /* debounced HID button mask (L/R/M) */
+bool buttons_pair_pressed(void);     /* pairing button held (debounced) */
 void buttons_prepare_sleep(void);
 
 /* ---- wheel.c ---- */
@@ -67,7 +72,7 @@ void sensor_prepare_sleep(void);
 void sensor_debug_dump(void);
 
 /* ---- battery.c ---- */
-int battery_measure_mv(void);        /* AA cell voltage in mV, <0 on error */
+int battery_measure_mv(void);        /* AA cell voltage in mV */
 uint8_t battery_level_pct(int mv);
 
 /* ---- hid.c ---- */

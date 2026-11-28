@@ -18,7 +18,7 @@
 		zephyr,boot-mode = &boot_mode0;
 	};
 
-	/* Board signals consumed directly by the application (src/board_pins.h). */
+	/* Board signals consumed directly by the application (src/) and the updater. */
 	zephyr,user {
 		/* Buttons: short to GND when pressed, need the internal pull-up. */
 		btn-left-gpios   = <&gpio0 16 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;

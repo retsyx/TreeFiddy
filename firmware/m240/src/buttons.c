@@ -99,6 +99,11 @@ uint8_t buttons_get(void)
 	return s & (BTN_LEFT | BTN_RIGHT | BTN_MIDDLE);
 }
 
+bool buttons_pair_pressed(void)
+{
+	return atomic_get(&stable) & BIT(B_PAIR);
+}
+
 void buttons_prepare_sleep(void)
 {
 	/* Nothing to do: pull-ups + SENSE edge detection stay armed in System OFF */
