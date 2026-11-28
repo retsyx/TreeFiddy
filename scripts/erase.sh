@@ -7,5 +7,7 @@ if [ "$1" != "-y" ]; then
   printf "Type ERASE to continue: "; read answer
   [ "$answer" = "ERASE" ] || die "aborted"
 fi
-pi '~/m240/erase.sh' | tee /dev/stderr | grep -q "APPROTECTSTATUS=1" || die "erase did not unlock the chip"
+# OpenOCD prints the CTRL-AP status register as "1" or "0x00000001", depending on its version
+pi '~/m240/erase.sh' | tee /dev/stderr | grep -qE "APPROTECTSTATUS=(0x0*)?1([^0-9a-fA-F]|$)" \
+  || die "erase did not unlock the chip"
 echo "Erased. Flash the firmware next (scripts/flash.sh) - a blank chip re-locks at its next power-on."
