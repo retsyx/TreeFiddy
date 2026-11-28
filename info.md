@@ -575,7 +575,8 @@ flashes at connect; silent after a deep-sleep wake. All timings in `mouse.conf`.
   after each step), 10 3-wire triple scan. Timebase = TIMER1 @ 16 MHz.
 
 Build (bare metal): `. tools/ncs-env.sh` (puts the SDK's GCC on `PATH`), then
-`arm-zephyr-eabi-gcc -mcpu=cortex-m4 -mthumb -O2 -nostdlib -nostartfiles -ffreestanding -T link.ld ...`.
+`arm-zephyr-eabi-gcc -mcpu=cortex-m4 -mthumb <opt> -nostdlib -nostartfiles -ffreestanding -T link.ld ...`
+with `<opt>` = `-Os` for `keepalive/`, `-O2` for `probe/`.
 SDK for the real firmware: nRF Connect SDK **v3.4.1**, located through `nrfutil sdk-manager` (`tools/ncs-env.sh`).
 
 ## 13. Tree Fiddy firmware (`firmware/m240`, working 2026-11-27)
