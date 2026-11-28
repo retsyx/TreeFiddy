@@ -189,7 +189,7 @@ Edit, then rebuild and flash. Defaults shown. Options with a setting name are on
 | `M240_BATTERY_PERIOD_S` | 600 | battery measurement interval |
 | `M240_LOW_BATTERY_PCT` | 10 | low-battery threshold |
 | `BT_DEVICE_NAME` | "Tree Fiddy" | Bluetooth name |
-| `BT_DIS_MANUF_NAME_STR`, `BT_DIS_MODEL_NUMBER_STR` | "Tree Fiddy", "M240" | Device Information strings |
+| `BT_DIS_MANUF_NAME_STR`, `BT_DIS_MODEL_NUMBER_STR` | "Tree Fiddy", "M350" | Device Information strings |
 | `BT_DIS_PNP_VID_SRC`, `_VID`, `_PID`, `_VER` | 2, 0x1915, 0x0240, 0x0100 | PnP ID reported to the host |
 | `BT_PERIPHERAL_PREF_MIN_INT`, `_MAX_INT` | 6, 12 | preferred connection interval (×1.25 ms) |
 | `BT_PERIPHERAL_PREF_LATENCY`, `_TIMEOUT` | 30, 400 | preferred latency (events) and timeout (×10 ms) |
