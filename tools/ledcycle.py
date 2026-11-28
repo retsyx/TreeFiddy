@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Cycle square waves on given pins so a human can watch the LED. Usage: ledcycle.py <pins> <seconds>
 Each cycle: a sweep of (high_us, low_us) configs, 1.5 s each, 0.4 s gap. stop: touch /tmp/stopled"""
 import sys, time, os

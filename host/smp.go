@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 package main
 
 // SMP (MCUmgr's Simple Management Protocol) over the updater's SMP GATT characteristic: requests are

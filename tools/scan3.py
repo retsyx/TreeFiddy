@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """3-wire PixArt pin scan via the probe firmware (cmd 10): read registers on every NCS/SCLK/SDIO triple of candidate
 pins, other candidates pulled up, then down; prints the triples that answer ("consistent" = repeatable, distinct)."""
 from probe_host import Probe

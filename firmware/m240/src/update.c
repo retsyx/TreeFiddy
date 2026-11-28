@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Firmware update control service (release builds, which run under MCUboot).
  *

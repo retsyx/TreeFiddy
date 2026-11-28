@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 #include <stdint.h>
 #define REG(a) (*(volatile uint32_t *)(a))
 extern uint32_t _estack, _sbss, _ebss, _sdata, _edata, _sidata;

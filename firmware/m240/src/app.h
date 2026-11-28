@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Tree Fiddy (firmware for the Logitech M240) - module interfaces.
  */

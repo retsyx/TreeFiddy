@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Only part of the MCUboot image (added through mcuboot_EXTRA_ZEPHYR_MODULES in ../CMakeLists.txt).
 if(CONFIG_MCUBOOT_ACTION_HOOKS)
   zephyr_library()

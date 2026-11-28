@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Scope P0.07 (pull-up) right after a P0.18 rising edge, using the probe firmware's waveform engine."""
 import time
 from probe_host import Probe, Wave, run_wave

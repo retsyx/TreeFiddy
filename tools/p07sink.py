@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Arm (P0.07 low 1 s), then drive P0.07 HIGH (std / high drive) and raise P0.18: does the pad still get pulled low?"""
 import time
 from ocd import OCD

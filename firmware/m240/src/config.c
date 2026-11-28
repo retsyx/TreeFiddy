@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Settings that can be changed at runtime over Bluetooth (host tool: treefiddy-config -list, -get,
  * -set).

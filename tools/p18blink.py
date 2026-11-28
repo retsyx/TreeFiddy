@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Repeat: P0.18 low <low_s>, high <high_s> (other pins untouched). Usage: p18blink.py <secs> [low_s high_s]"""
 import time, os, sys
 from ocd import OCD

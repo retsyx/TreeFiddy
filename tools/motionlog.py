@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Poll sensor motion registers (PMW3610-style 0x02..0x05) and log accumulated X/Y. stop: touch /tmp/stopmot"""
 import time, os, sys
 from probe_host import Probe

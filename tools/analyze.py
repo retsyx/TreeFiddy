@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Correlate gpiolog.py output with marks.txt windows: which pins toggled and how often."""
 import sys
 log = sys.argv[1] if len(sys.argv) > 1 else "log1.txt"

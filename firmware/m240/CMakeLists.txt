@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 cmake_minimum_required(VERSION 3.20.0)
 
 # Board definition for the Logitech M240 PCB lives in this repository.

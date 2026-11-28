@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Poll P0.IN over SWD and log every change with a timestamp.
 Usage: gpiolog.py <seconds> <outfile> [pincnf_hex]   (stop early: touch /tmp/stoplog)"""
 import time, sys, os

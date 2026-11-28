@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Scroll wheel: mechanical quadrature encoder, A = P0.08, B = P0.29, common to GND,
  * no external pull-ups. Detents sit at BOTH 00 and 11, so one notch = 2 quadrature

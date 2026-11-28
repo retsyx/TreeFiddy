@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Usage: flash.sh <file.hex>   (run on the Pi) - stops the persistent OpenOCD server, flashes, restarts it.
 HEX=$(readlink -f "$1")
 cd "$(dirname "$0")"

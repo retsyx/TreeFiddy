@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Minimal client for OpenOCD's TCL RPC port (default 6666)."""
 import socket, time
 

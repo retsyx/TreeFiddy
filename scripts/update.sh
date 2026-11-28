@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Update the mouse over Bluetooth (treefiddy-config -update) with the last release build
 # (scripts/build.sh --release). The mouse must be paired with this computer and awake.
 # Usage: scripts/update.sh [-recover] [options] [firmware.bin]

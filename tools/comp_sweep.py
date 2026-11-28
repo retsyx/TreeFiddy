@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Measure analog pin voltages with the nRF52820 COMP by sweeping the single-ended threshold."""
 import sys, time
 from ocd import OCD

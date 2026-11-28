@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Set the firmware's LED brightness A/B test waveforms over SWD.
 Usage: ledab.py <led_ab addr hex> <A_hz> <A_duty%> <B_hz> <B_duty%> [on_ms gap_ms long_gap_ms]
        ledab.py <addr> off        (disable the test; normal LED patterns resume)"""

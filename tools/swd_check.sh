@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Check the SWD link (run on the Pi; called by scripts/setup-pi.sh): debug port ID, lock state, chip ID.
 cd "$(dirname "$0")"
 [ -f /tmp/rttlog.pid ] && kill $(cat /tmp/rttlog.pid) 2>/dev/null; rm -f /tmp/rttlog.pid

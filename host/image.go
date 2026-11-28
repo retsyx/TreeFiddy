@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 package main
 
 // MCUboot image files (bootutil/image.h): a 32-byte header, the image, then TLVs that include the

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Hold a set of pins at fixed levels, cycle P0.18 low/high.
 Usage: ledtry2.py <secs> <low_s> <high_s> <pin=level,...>   level: 1, 0, pu, pd, float"""
 import time, os, sys

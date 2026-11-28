@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Stream RTT channel 0 from OpenOCD's RTT server (port 9090) into a log file with timestamps."""
 import socket, sys, time, os
 open("/tmp/rttlog.pid", "w").write(str(os.getpid()))

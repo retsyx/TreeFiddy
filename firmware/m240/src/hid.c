@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * HID over GATT (HOGP) mouse service, using the nRF Connect SDK HIDS library.
  * One input report (ID 1): 3 buttons + 16-bit X/Y + 8-bit wheel. Boot mouse protocol is

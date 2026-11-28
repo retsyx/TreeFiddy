@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Release builds: the BLE updater (firmware/updater) is MCUboot's firmware loader image (slot1_partition).
 config FIRMWARE_LOADER_IMAGE_NAME
 	default "updater"

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Source this to get the nRF Connect SDK build environment (toolchain on PATH, ZEPHYR_BASE set).
 # The SDK and its toolchain are located through nrfutil's sdk-manager, so any OS / install location works.
 # Optional override: NCS_VERSION (default v3.4.1).

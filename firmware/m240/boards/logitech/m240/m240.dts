@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Logitech M240 Silent mouse PCB with a Nordic nRF52820 (QFN40).
  * Pin map reverse-engineered by probing; see info.md in the repository root.

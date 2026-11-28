@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Run treefiddy-config, the Bluetooth tool for the mouse, built for this computer (host/build/; built
 # first when missing or older than its sources, needs Go). The mouse must be paired and awake.
 # Usage: scripts/config.sh -list                  settings with values, defaults, ranges, descriptions

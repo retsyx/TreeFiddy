@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """How long must P0.18 stay low before a rising edge pulls P0.07 low again? (P0.07 pull-up / pull-down)"""
 import time
 from ocd import OCD

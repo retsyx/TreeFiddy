@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Tree Fiddy updater - MCUboot's BLE firmware loader for the Logitech M240 (slot1_partition).
  *

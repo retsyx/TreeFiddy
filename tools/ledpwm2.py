@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Hold P0.18 HIGH, PWM P0.07 over a range of frequencies/duties (probe firmware cmd 8). Loops."""
 import sys, time, os
 from probe_host import Probe

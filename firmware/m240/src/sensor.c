@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Optical sensor driver: PixArt PMW3610-family part (Product ID 0x4B, Revision 0x02 on this
  * board) on a bit-banged 3-wire SPI bus: NCS P0.20, SCLK P0.03, SDIO P0.02, MOTION P0.17.

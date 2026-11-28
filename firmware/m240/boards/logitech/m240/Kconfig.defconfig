@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 if BOARD_M240
 
 config HW_STACK_PROTECTION

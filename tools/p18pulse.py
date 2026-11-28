@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Time the P0.07 low pulse that follows a P0.18 rising edge (P0.07 with pull-up), at ~2 kHz."""
 import time
 from ocd import OCD

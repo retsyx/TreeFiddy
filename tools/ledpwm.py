@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """LED hunt with the probe firmware: PWM one pin while holding others low.
 Usage: ledpwm.py <secs> <pwm_pin> <low_pins comma list or -> [hold_ms]"""
 import sys, time, os

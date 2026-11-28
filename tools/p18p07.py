@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Electrical interaction between P0.18 and P0.07: drive one, sample the other (no pull) over time."""
 import time
 from ocd import OCD

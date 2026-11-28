@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Characterise the 'bus keeper' behaviour on candidate sensor pins."""
 from probe_host import Probe, Wave, run_wave
 p = Probe()

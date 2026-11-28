@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Battery: the AA cell is wired to AIN2 (P0.04). The nRF52820 has no SAADC, so the voltage
  * is measured with the COMP comparator in single-ended mode against the internal 1.8 V

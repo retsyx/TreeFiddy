@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Bit-banged I2C address scan on two pins via the probe firmware waveform engine (open-drain emulation:
 OUT=0, DIRSET = drive low, DIRCLR = release to the internal pull-up). Usage: i2cscan.py <scl> <sda>"""
 import sys

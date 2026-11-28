@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Dump optical-sensor registers 0x00-0x7F over 3-wire SPI (NCS=P0.20, SCLK=P0.03, SDIO=P0.02) via the probe
 firmware, twice, and list the registers that changed between the two reads."""
 from probe_host import Probe

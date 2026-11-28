@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Is some GPIO the supply for the wheel encoder pull-ups? Drive each candidate high and watch P0.08/P0.29."""
 import time
 from ocd import OCD

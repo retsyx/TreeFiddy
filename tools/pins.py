@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Direct GPIO control over SWD. Usage:
   pins.py out <0|1> <pin,pin,...>     drive pins as outputs
   pins.py in  <pu|pd|np> <pin,...>    make pins inputs with pull-up/down/none

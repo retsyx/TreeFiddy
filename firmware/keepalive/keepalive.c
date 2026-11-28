@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Minimal nRF52820 image: keep the SWD debug port unlocked across resets, then sleep.
  * On AAD0+ silicon APPROTECT re-arms on every pin/power reset unless UICR.APPROTECT=HwDisabled (0x5A)
  * AND firmware writes SwDisable (0x5A) to APPROTECT.DISABLE early at boot. */

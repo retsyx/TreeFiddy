@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * MCUboot status hook: just before MCUboot jumps to an image (mouse firmware or updater),
  * write-protect MCUboot and the updater with the nRF52820's ACL. The protection lasts until the next

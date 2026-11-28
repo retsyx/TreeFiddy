@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Show N LED drive settings as distinct lit phases (P0.18 high + P0.07 PWM), dark gaps between. Loops."""
 import sys, time, os
 from probe_host import Probe

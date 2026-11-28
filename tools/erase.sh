@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Mass-erase + unlock the nRF52820 (run on the Pi; called by scripts/erase.sh). Destroys all flash and UICR.
 cd "$(dirname "$0")"
 [ -f /tmp/rttlog.pid ] && kill $(cat /tmp/rttlog.pid) 2>/dev/null; rm -f /tmp/rttlog.pid

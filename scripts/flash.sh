@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Step 5: flash the firmware through the Pi. A locked chip is unlocked (erased) automatically, and UICR is
 # set so the debug port stays usable across resets. Debug builds: the log is then captured on the Pi.
 # Usage: scripts/flash.sh [--detach] [file.hex]

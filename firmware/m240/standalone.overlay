@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Standalone (debug) build without MCUboot or the updater: the image starts at 0 and owns all
  * flash below the storage partition. Used by scripts/build.sh for debug builds, which are too large

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Leakage-drift test on all GPIOs + presence test for the 32 kHz (LFXO) and 32 MHz (HFXO) crystals."""
 import time
 from ocd import OCD

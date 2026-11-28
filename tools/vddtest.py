@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Does driving any unknown pin change VDD (i.e. control the boost converter's output)?
 VDD is inferred from the battery/VDD ratio measured by COMP (battery on AIN2 = P0.04 is stable)."""
 import time

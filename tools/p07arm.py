@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Does pulling P0.07 low (pull-down or driven) before a P0.18 rising edge re-arm the P0.07 pulse?"""
 import time
 from ocd import OCD

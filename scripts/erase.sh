@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Step 3: erase the mouse - removes the Logitech firmware PERMANENTLY and unlocks the debug port.
 # Usage: scripts/erase.sh [-y]        -y  skip the confirmation prompt
 . "$(dirname "$0")/common.sh"

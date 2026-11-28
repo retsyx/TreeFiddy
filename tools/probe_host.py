@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Host side of the probe-firmware mailbox (firmware/probe)."""
 import time
 from ocd import OCD

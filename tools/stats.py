@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Read the firmware's activity counters (m240_stats) over SWD and print rates.
 Usage: stats.py <m240_stats addr hex> <seconds> [interval]"""
 import sys, time

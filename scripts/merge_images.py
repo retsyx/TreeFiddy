@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Merge a release build's images into one hex for SWD flashing (called by scripts/build.sh).
 
 Each partition (MCUboot, mouse firmware slot0, updater slot1) is written completely, with unused flash

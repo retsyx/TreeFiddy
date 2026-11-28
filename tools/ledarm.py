@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """LED test: repeat [P0.07 low arm_s] -> [P0.07 <after>] -> [P0.18 high high_s] -> [P0.18 low].
 Usage: ledarm.py <secs> <arm_s> <high_s> <after: pu|1|float>"""
 import time, os, sys

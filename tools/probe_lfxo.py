@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Is a 32.768 kHz crystal fitted? Release XL1/XL2 (P0.00/P0.01), start LFCLK from the crystal and wait up to
 3 s for LFCLKSTARTED. Halts the CPU; no firmware needed."""
 import time

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Helper procs for the Logitech M240 nRF52820 over Pi bit-bang SWD.
 
 # Mass-erase the chip via the Nordic CTRL-AP (ERASEALL): wipes all flash + UICR and clears APPROTECT.

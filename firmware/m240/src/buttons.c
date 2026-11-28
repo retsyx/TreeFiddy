@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * Buttons: left P0.16, right P0.30, middle P0.00, pairing P0.01; all short to GND,
  * internal pull-ups, SENSE-based edge interrupts (also System OFF wake sources).

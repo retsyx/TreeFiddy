@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Hold P0.07 at a level/drive, cycle P0.18 low/high. Usage: ledtry.py <secs> <p07: 1|0|pu|float> <low_s> <high_s>"""
 import time, os, sys
 from ocd import OCD

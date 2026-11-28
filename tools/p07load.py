@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Drive P0.07 high (standard vs high drive) and raise P0.18 (after >=1.5 s low); read P0.07's pad level
 via its input buffer while driving: 0 = the external load pulls the pad below VIL despite our drive."""
 import time

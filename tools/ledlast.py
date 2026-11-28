@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Hold each remaining suspect pin high, then low, 3 s each, in a loop (P0.07, P0.04)."""
 import time, os, sys
 from ocd import OCD

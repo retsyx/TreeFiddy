@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Read Linux input events from the M240 HID device and print them / running totals.
 Usage: sudo evread.py <seconds> [logfile]"""
 import struct, sys, time, glob, os, select

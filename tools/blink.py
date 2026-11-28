@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Blink pins by driving them to <level> for 1.5 s then releasing (input, no pull) for 1 s. Usage: blink.py <pins> <level> <seconds>"""
 import sys, time, os
 from ocd import OCD

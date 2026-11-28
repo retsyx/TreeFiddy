@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """LED hunt: drive partitions of the candidate pins high/low so that every ordered pair (X high, Y low)
 occurs in at least one test (3 index bits x 2 polarities). Loops until /tmp/stopled exists."""
 import time, os, sys

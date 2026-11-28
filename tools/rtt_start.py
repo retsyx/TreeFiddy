@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Attach OpenOCD's RTT reader to a running image. Usage: rtt_start.py <_SEGGER_RTT address hex>"""
 import sys
 from ocd import OCD

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Classify nRF52820 GPIOs by reading them with internal pull-up vs pull-down (no firmware needed)."""
 import sys, time
 from ocd import OCD

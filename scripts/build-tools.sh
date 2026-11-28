@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Build the Bluetooth tool treefiddy-config (host/) for Linux, Windows and macOS into host/build/.
 # Needs Go 1.25 or later. The macOS binary uses CoreBluetooth through cgo, so it is only built on a Mac.
 # Usage: scripts/build-tools.sh

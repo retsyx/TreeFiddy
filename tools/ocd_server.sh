@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Start (or restart) a persistent OpenOCD server on the Pi: tcl 6666, telnet 4444, gdb 3333 (localhost only)
 sudo pkill -x openocd 2>/dev/null
 for i in $(seq 40); do pgrep -x openocd >/dev/null || break; sleep 0.25; done

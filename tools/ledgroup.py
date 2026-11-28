@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Toggle pin group T (several frequencies) while holding group L low; loop. Usage: ledgroup.py <T> <L> <seconds>"""
 import sys, time, os
 from probe_host import Probe

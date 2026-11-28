@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Log sensor surface quality / shutter continuously. stop: touch /tmp/stopsq"""
 import time, os, sys
 from probe_host import Probe

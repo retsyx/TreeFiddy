@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Zephyr's open-source Bluetooth controller instead of the SoftDevice Controller: ~20 KB smaller,
  * which is what lets the updater fit its slot next to MCUmgr. */
 / {

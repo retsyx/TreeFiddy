@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Fully detach the debugger for power measurements (run on the Pi):
 # stop RTT polling, clear the DAP power-up requests (lets the nRF52 leave debug-interface mode),
 # stop OpenOCD and park the level shifter with its mouse side high-impedance (DIR = mouse->Pi).

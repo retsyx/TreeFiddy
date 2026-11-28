@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Shared settings for the step scripts (sourced, not run).
 # The Raspberry Pi that drives the SWD port; override with:  export M240_PI=user@host
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

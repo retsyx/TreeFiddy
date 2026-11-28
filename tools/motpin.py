@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Correlate P0.07/P0.17 levels with the sensor Motion register. stop: touch /tmp/stopmp"""
 import time, os, sys
 from probe_host import Probe

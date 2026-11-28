@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Tree Fiddy updater: MCUboot's BLE firmware loader image (slot1_partition). Built by sysbuild as part of
 # the release image set (firmware/m240/sysbuild.cmake), which also supplies the M240 board root.
 cmake_minimum_required(VERSION 3.20.0)

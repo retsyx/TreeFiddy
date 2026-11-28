@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Read optical-sensor registers 0x00-0x1F through the probe firmware at several bit timings (SCLK half-period,
 turnaround delay) to find settings that read back consistently.
 Usage: rd.py <sclk> <sdio> [ncs]   (P0 pin numbers; without ncs = 2-wire)"""

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Step 4: build the firmware (always a clean build). Settings come from firmware/m240/mouse.conf.
 # Usage: scripts/build.sh [--release] [-- <extra CMake/Kconfig args, e.g. -DCONFIG_M240_IDLE_SLEEP_S=60>]
 #   (default)  debug build: logging over RTT, standalone image (no bootloader, no Bluetooth updates)

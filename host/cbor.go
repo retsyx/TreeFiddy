@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 package main
 
 // Minimal CBOR (RFC 8949) for SMP: encodes maps with text keys and unsigned / byte-string / text /

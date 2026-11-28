@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nRF52820 hardware-probe firmware for the Logitech M240.
  * Host (SWD) writes a command into the mailbox at 0x20004000 and polls until cmd==0.
  * Implements PixArt-style 2-wire/3-wire serial bit-banging, a fast GPIO sampler and

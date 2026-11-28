@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # Sysbuild entry point for release builds: MCUboot + mouse firmware (slot0) + BLE updater (slot1).
 cmake_minimum_required(VERSION 3.20.0)
 

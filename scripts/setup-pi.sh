@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # Step 2: prepare the Raspberry Pi - copy the SWD helpers to ~/m240, install OpenOCD if missing,
 # and check that the mouse's debug port answers.
 # Usage: scripts/setup-pi.sh

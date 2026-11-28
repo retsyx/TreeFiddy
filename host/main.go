@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
 // treefiddy-config configures a Tree Fiddy mouse (Logitech M240) over Bluetooth: its settings, its
 // firmware version and its firmware.
 //
