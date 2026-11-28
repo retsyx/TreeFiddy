@@ -110,18 +110,24 @@ func updaterName(id uint16) string { return fmt.Sprintf("%s %04X", updaterNamePr
 // (it must then be the only one in range).
 func findUpdater(a *bluetooth.Adapter, name string, timeout time.Duration) (bluetooth.ScanResult, error) {
 	seen := map[string]bluetooth.ScanResult{}
-	var first time.Time
-	err := scan(a, timeout, func(r bluetooth.ScanResult) bool {
+	collect := func(r bluetooth.ScanResult) {
 		n := r.LocalName()
 		if (name != "" && n == name) || (name == "" && strings.HasPrefix(n, updaterNamePrefix)) {
-			if len(seen) == 0 {
-				first = time.Now()
-			}
 			seen[n] = r
 		}
-		// Exact match: done. Any updater: keep listening 3 s for others.
-		return len(seen) > 0 && (name != "" || time.Since(first) > 3*time.Second)
+	}
+	err := scan(a, timeout, func(r bluetooth.ScanResult) bool {
+		collect(r)
+		return len(seen) > 0
 	})
+	if err == nil && name == "" && len(seen) > 0 {
+		// Any updater: listen 3 s more for others, in a new scan (macOS reports each device only
+		// once per scan)
+		err = scan(a, 3*time.Second, func(r bluetooth.ScanResult) bool {
+			collect(r)
+			return false
+		})
+	}
 	if err != nil {
 		return bluetooth.ScanResult{}, fmt.Errorf("scanning: %w", err)
 	}

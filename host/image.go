@@ -54,7 +54,7 @@ func loadImage(path string, force bool) (*firmwareImage, error) {
 	want := sha256.Sum256(data[:tlvOff])
 	hashOK := false
 	for p := tlvOff + 4; p+4 <= end; {
-		t, l := data[p], le16(p+2)
+		t, l := le16(p), le16(p+2)
 		if p+4+l > end {
 			break
 		}

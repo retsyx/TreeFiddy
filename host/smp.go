@@ -32,6 +32,16 @@ const (
 
 var errSMPTimeout = errors.New("no response from the updater")
 
+// updaterError is an error the updater reported, or a response it should not have sent: unlike a
+// lost connection or a timeout, trying again does not help.
+type updaterError struct{ msg string }
+
+func (e *updaterError) Error() string { return e.msg }
+
+func updaterErrorf(format string, args ...any) error {
+	return &updaterError{fmt.Sprintf(format, args...)}
+}
+
 type smpClient struct {
 	char     bluetooth.DeviceCharacteristic
 	writeLen int // largest ATT write
@@ -97,15 +107,15 @@ func (s *smpClient) request(op byte, group uint16, id byte, payload []byte, time
 			}
 			m, err := cborDecodeMap(r[smpHeaderLen:])
 			if err != nil {
-				return nil, fmt.Errorf("updater response: %w", err)
+				return nil, updaterErrorf("updater response: %v", err)
 			}
 			if rc, ok := cborInt(m, "rc"); ok && rc != 0 {
-				return nil, fmt.Errorf("updater error %d", rc)
+				return nil, updaterErrorf("updater error %d", rc)
 			}
 			if e, ok := m["err"].(map[string]any); ok {
 				rc, _ := cborInt(e, "rc")
 				g, _ := cborInt(e, "group")
-				return nil, fmt.Errorf("updater error %d (group %d)", rc, g)
+				return nil, updaterErrorf("updater error %d (group %d)", rc, g)
 			}
 			return m, nil
 		case <-deadline:
@@ -144,7 +154,7 @@ func (s *smpClient) upload(img *firmwareImage, progress func(done, total int)) e
 		room := s.bufSize - smpHeaderLen - len(cborEncode(m)) - 5 - 3 - 8
 		n := min(room, total-off)
 		if n <= 0 {
-			return fmt.Errorf("updater buffer too small (%d bytes)", s.bufSize)
+			return updaterErrorf("updater buffer too small (%d bytes)", s.bufSize)
 		}
 		m = append(m, cborPair{"data", img.data[off : off+n]})
 		resp, err := s.request(smpOpWrite, smpGroupImage, smpCmdUpload, cborEncode(m), timeout)
@@ -157,7 +167,7 @@ func (s *smpClient) upload(img *firmwareImage, progress func(done, total int)) e
 		}
 		next, ok := cborInt(resp, "off")
 		if !ok || next < 0 || next > int64(total) {
-			return fmt.Errorf("unexpected upload response %v", resp)
+			return updaterErrorf("unexpected upload response %v", resp)
 		}
 		off, retries = int(next), 0
 		progress(off, total)

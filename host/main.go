@@ -12,6 +12,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -173,7 +174,7 @@ func updateFirmware(adapter *bluetooth.Adapter, img *firmwareImage, recoverMode 
 	}
 
 	// 2. Connect to the updater and upload. A lost connection is retried: the updater resumes an
-	//    interrupted upload of the same image where it stopped.
+	//    interrupted upload of the same image where it stopped. An error the updater reports is not.
 	what := name
 	if what == "" {
 		what = "a mouse in update mode"
@@ -204,11 +205,15 @@ func updateFirmware(adapter *bluetooth.Adapter, img *firmwareImage, recoverMode 
 				break
 			}
 			_ = upd.Disconnect()
+			var ue *updaterError
+			if errors.As(err, &ue) {
+				fail("upload failed: %v\nThe mouse stays in update mode: install a working image with -recover.", err)
+			}
 		}
 		if attempt == attempts {
 			fail("upload failed: %v\nThe mouse stays in update mode; run again with -recover.", err)
 		}
-		fmt.Printf("  connection lost (%v), reconnecting...\n", err)
+		fmt.Printf("  %v - reconnecting...\n", err)
 		time.Sleep(2 * time.Second)
 	}
 

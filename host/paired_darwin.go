@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/tinygo-org/cbgo"
@@ -24,19 +25,36 @@ func (d *stateDelegate) CentralManagerDidUpdateState(cm cbgo.CentralManager) {
 	}
 }
 
+// The central manager findPairedMouse asks for system-connected peripherals, created once
+var system struct {
+	once  sync.Once
+	cm    cbgo.CentralManager
+	state stateDelegate
+}
+
+func systemCentral() (cbgo.CentralManager, error) {
+	system.once.Do(func() {
+		system.state.poweredOn = make(chan struct{}, 1)
+		system.cm = cbgo.NewCentralManager(nil)
+		system.cm.SetDelegate(&system.state)
+	})
+	if system.cm.State() != cbgo.ManagerStatePoweredOn {
+		select {
+		case <-system.state.poweredOn:
+		case <-time.After(10 * time.Second):
+			return system.cm, errors.New("Bluetooth is not available")
+		}
+	}
+	return system.cm, nil
+}
+
 // findPairedMouse connects to the mouse the Mac is already connected to: CoreBluetooth hands out
 // system-connected peripherals by service (retrieveConnectedPeripheralsWithServices). macOS hides
 // addresses, so the address option is not used here.
 func findPairedMouse(a *bluetooth.Adapter, address string, service bluetooth.UUID) (bluetooth.Device, error) {
-	cm := cbgo.NewCentralManager(nil)
-	d := &stateDelegate{poweredOn: make(chan struct{}, 1)}
-	cm.SetDelegate(d)
-	if cm.State() != cbgo.ManagerStatePoweredOn {
-		select {
-		case <-d.poweredOn:
-		case <-time.After(10 * time.Second):
-			return bluetooth.Device{}, errors.New("Bluetooth is not available")
-		}
+	cm, err := systemCentral()
+	if err != nil {
+		return bluetooth.Device{}, err
 	}
 	// The wanted service first; if macOS did not list it, any connected device with a Battery
 	// Service is a candidate, checked by connecting.
