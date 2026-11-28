@@ -7,7 +7,7 @@ Replacement Bluetooth LE firmware for the **Logitech M240 Silent** mouse:
 
 ## What you need
 
-- A Logitech M240 Silent, opened, with wires soldered to its debug pads.
+- A Logitech M240 Silent, opened and set up for programming as described in [harness/README.md](harness/README.md).
 - A Raspberry Pi with a 40-pin header (tested: Pi 5, Debian trixie), reachable over SSH, passwordless sudo.
 - An SN74AXC4T774 level shifter (dual supply, per-bit direction).
 - A Mac or Linux PC with the **nRF Connect SDK v3.4.1** and its toolchain
