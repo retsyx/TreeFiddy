@@ -9,7 +9,7 @@ Replacement Bluetooth LE firmware for the **Logitech M240 Silent** mouse. Once i
 
 ## What you need
 
-This project uses a Raspberry Pi and a Texas Instruments SN74AXC4T774 level shifter to flash the firmware onto the M240 mouse. Alternatively, dedicated USB debugger modules like the Segger J-Link, Tigard Protocol Tool, Black Magic Probe or NXP MCU-Link and MCU-Link Pro may be used to flash the mouse. Using a USB debugger removes the need for the Raspberry Pi because the debugger can be controlled directly from any machine with a USB port. However, the Tree Fiddy erase and flash scripts do not support the use of USB debuggers and need to be modified to do so. PRs to add support for USB debuggers are welcome. The rest of this document assumes the use of a Raspberry Pi, and a Ti SN74AXC4T774 level shifter.
+This project uses a Raspberry Pi and a Texas Instruments SN74AXC4T774 level shifter to flash the firmware onto the M240 mouse. Alternatively, dedicated USB debugger modules like the Segger J-Link, Tigard Protocol Tool, Black Magic Probe or NXP MCU-Link and MCU-Link Pro may be used to flash the mouse. A USB debugger can replace the Raspberry Pi and the level shifter, and be controlled directly from any machine with a USB port. However, the Tree Fiddy erase and flash scripts do not presently support the use of USB debuggers and need to be modified to do so. PRs to add support for USB debuggers are welcome. The rest of this document assumes the use of a Raspberry Pi, and a Ti SN74AXC4T774 level shifter.
 
 - A Logitech M240 Silent Bluetooth Mouse.
 - A Raspberry Pi with a 40-pin header, ideally with passwordless sudo, or you will need to reset and flash the mouse as root.
