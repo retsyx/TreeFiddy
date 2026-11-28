@@ -1,4 +1,6 @@
 # Option definitions for the M240 firmware. Do not edit values here - set them in mouse.conf.
+# The invert, sensitivity, wheel and swap options are the defaults of runtime settings
+# (src/config.c), which the host tool can change and the mouse stores.
 
 menu "Tree Fiddy"
 

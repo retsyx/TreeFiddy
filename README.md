@@ -104,6 +104,18 @@ On another computer, run the matching tool from `host/build/` (a single file, no
 - **macOS:** allow Bluetooth access for the terminal when asked. A downloaded tool may need `xattr -d com.apple.quarantine treefiddy-update-macos` first.
 - **Linux:** needs BlueZ (`bluetoothd`). **Windows:** Windows 10 1703 or later.
 
+## Change settings over Bluetooth
+
+Cursor and wheel directions, sensitivity, the wheel and the button swap can be changed without rebuilding, on a paired, awake mouse with any Tree Fiddy build (release or debug):
+
+```
+scripts/config.sh                                # list the settings with values and defaults
+scripts/config.sh invert_x=on sensitivity=133    # change settings
+scripts/config.sh defaults                       # back to the defaults from mouse.conf
+```
+
+On another computer: `treefiddy-update -config ...`. The mouse saves changes at once and keeps them across restarts and firmware updates; erasing the mouse clears them.
+
 ## Helper scripts
 
 | Script | Purpose |
@@ -112,21 +124,22 @@ On another computer, run the matching tool from `host/build/` (a single file, no
 | `scripts/detach.sh` | release the debugger without unplugging it |
 | `scripts/build-tools.sh` | build the Bluetooth update tool for all platforms (needs Go) |
 | `scripts/update.sh` | update the paired mouse over Bluetooth (`-info`, `-recover`, or a `.bin`) |
+| `scripts/config.sh` | show or change the mouse's settings over Bluetooth |
 | `tools/fw.sh` | build + flash in one step (same options as `build.sh`) |
 
 ## Configuration: `firmware/m240/mouse.conf`
 
-Edit, then rebuild and flash. Defaults shown.
+Edit, then rebuild and flash. Defaults shown. Options with a setting name are only defaults: a value changed with `scripts/config.sh` takes their place.
 
 | Option (`CONFIG_…`) | Default | Meaning |
 |---|---|---|
 | `M240_SENSOR_ROTATION` | 180 | sensor mounting rotation (0/90/180/270); 180 is correct for the M240 |
-| `M240_SENSOR_INVERT_X`, `_Y` | n | flip one cursor axis |
-| `M240_SENSITIVITY_PERCENT` | 100 | cursor speed in % of the sensor's ~750 CPI (133 ≈ 1000 CPI) |
-| `M240_WHEEL` | y | n = ignore the wheel completely |
-| `M240_WHEEL_INVERT` | n | reverse scrolling |
-| `M240_WHEEL_MULTIPLIER` | 1 | scroll steps sent per notch |
-| `M240_SWAP_BUTTONS` | n | swap left/right (left-handed) |
+| `M240_SENSOR_INVERT_X`, `_Y` | n | flip one cursor axis (settings `invert_x`, `invert_y`) |
+| `M240_SENSITIVITY_PERCENT` | 100 | cursor speed in % of the sensor's ~750 CPI, 133 ≈ 1000 CPI (setting `sensitivity`) |
+| `M240_WHEEL` | y | n = ignore the wheel completely (setting `wheel`) |
+| `M240_WHEEL_INVERT` | n | reverse scrolling (setting `wheel_invert`) |
+| `M240_WHEEL_MULTIPLIER` | 1 | scroll steps sent per notch (setting `wheel_multiplier`) |
+| `M240_SWAP_BUTTONS` | n | swap left/right for left-handed use (setting `swap_buttons`) |
 | `M240_DEBOUNCE_MS` | 8 | button debounce time |
 | `M240_PAIR_HOLD_MS` | 3000 | pairing-button hold time to enter pairing mode |
 | `M240_DEEP_SLEEP` | y | enter deep sleep when idle |

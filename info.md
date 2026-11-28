@@ -602,8 +602,9 @@ interrupt uses the low-power GPIO SENSE/PORT mechanism instead of GPIOTE channel
 - Wheel power: after 300 ms idle, contacts resting closed get pull-*downs* (no current) and are
   sampled with a 3 µs pull-up pulse — every 10 ms for the first 3 s, then every 40 ms (measured:
   ~100 polls/s for 3 s, then 25/s); open contacts keep pull-up + SENSE (no polling at all).
-  `CONFIG_M240_WHEEL=n` disables the wheel entirely: both pins stay in their reset state
-  (verified `PIN_CNF = 0x2`), zero current in any position, no interrupts or polling.
+  The `wheel` setting (§15, default `CONFIG_M240_WHEEL`) disables the wheel entirely, also at
+  runtime: both pins go back to their reset state (verified `PIN_CNF = 0x2`), zero current in any
+  position, no interrupts or polling.
 - Hardware watchdog (20 s, fed from the system work queue); reset on fatal error.
   Gotcha: the nRF52 watchdog survives a soft reset, so flashing a non-feeding image (e.g. the
   probe firmware) over a running mouse image causes one watchdog reset ~20 s later.
@@ -615,7 +616,8 @@ interrupt uses the low-power GPIO SENSE/PORT mechanism instead of GPIOTE channel
 left/right swap, debounce, pairing hold time, sleep/advertising timeouts, wheel power-saving
 timings, battery period / low threshold, BLE name / DIS / PnP IDs, preferred connection
 parameters, LED waveform and blink timings, debug switches. Option definitions and help text
-are in `firmware/m240/Kconfig`.
+are in `firmware/m240/Kconfig`. The axis flips, sensitivity, wheel options and button swap are
+only the defaults of runtime settings (§15).
 
 **Build / flash / debug** (from the repo root on the Mac):
 
@@ -659,9 +661,9 @@ measuring, run `~/m240/swd_release.sh` on the Pi (clears CDBGPWRUPREQ/CSYSPWRUPR
 parks the level shifter mouse-side high-Z); no power cycle needed. `swd_attach.sh` (or `fw.sh`)
 reconnects.
 
-**Resource use:** debug build (standalone) 188 KB flash, 31.1 KB RAM (95 %); release build (no
-logging, LTO) 148 KB of the 152 KB MCUboot slot, 27.5 KB RAM (84 %). Without LTO the release image is
-159 KB and would not fit the slot.
+**Resource use:** debug build (standalone) 191 KB flash, 31.2 KB RAM (95 %); release build (no
+logging, LTO) 150 KB of the 152 KB MCUboot slot (5.7 KB free), 27.8 KB RAM (85 %). Without LTO the
+release image is ~160 KB and would not fit the slot.
 
 **Verified on hardware:** buttons, wheel (every notch, both directions), motion, axis directions
 and scroll direction (operator, macOS), pairing via the button, bond persistence across reflash,
@@ -682,7 +684,7 @@ checks each image's SHA-256.
 | Partition | Address | Size | Content |
 |---|---|---|---|
 | `boot_partition` | `0x00000` | 12 KB | MCUboot (~10 KB), firmware-loader mode — `firmware/m240/sysbuild/mcuboot/` |
-| `slot0_partition` | `0x03000` | 152 KB | mouse firmware (148 KB, needs LTO) |
+| `slot0_partition` | `0x03000` | 152 KB | mouse firmware (150 KB, needs LTO) |
 | `slot1_partition` | `0x29000` | 84 KB | updater (~80 KB) — `firmware/updater/` |
 | `storage_partition` | `0x3E000` | 8 KB | bonds (NVS), also used by debug builds |
 
@@ -736,3 +738,28 @@ without cgo; the macOS one needs cgo (built on a Mac, universal).
 succeeded (one with an automatic reconnect). Interrupted upload → reset → MCUboot starts the updater →
 `-recover` completes. macOS: recovery upload in 24 s. **Not tested:** Windows; macOS with a paired mouse;
 the bottom-button entry; the updater LED by eye.
+
+## 15. Runtime settings over Bluetooth (`src/config.c`, 2026-11-27)
+
+Release and debug builds. Settings `invert_x`, `invert_y`, `sensitivity`, `swap_buttons`, `wheel`,
+`wheel_invert`, `wheel_multiplier`, with the mouse.conf options as defaults. A change is saved at once
+(system work queue) with Zephyr settings in the bond storage as `m240/<name>` (int16) and loaded before
+the input modules start; "defaults" deletes the saved values. The input code reads the values per
+event, so changes apply immediately.
+
+GATT service `aacb0010-7758-4ab2-a227-5f29afbf6455`, characteristic `aacb0011`, encryption required:
+
+- read: `[1, count]`, then per setting type (0 on/off, 1 number), value, default, min, max (int16 LE
+  each), name and description (each length-prefixed). The host tool (`-config`) lists and checks
+  settings from this table, so a new setting needs no host change; keep it under 512 bytes.
+- write: `[index, value LE16]` sets one setting (ATT error 0x13 outside its range, 0x0D for a wrong
+  length); `[0xFF]` restores the defaults.
+
+**Handles:** the service is registered after the HID service with fixed handles from `0x0080`. So the
+update from 0.1.0 only appended it, and it sits at the same handles in debug and release builds (they
+differ by the update service, which moves HID). When it was numbered right after HID (`0x2c` debug,
+`0x31` release), switching debug → release left BlueZ 5.82 with a GATT cache missing the HID and update
+services: the cached copy of this service lay inside HID's new range. BlueZ kept that cache (it had
+stored the new database hash) and stopped reconnecting the mouse as HID. Recovery: stop bluetoothd,
+delete `/var/lib/bluetooth/<adapter>/cache/<mouse address>`, start it, connect. Rule: new services go
+after the existing ones, at the same handles in every build.

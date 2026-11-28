@@ -10,6 +10,9 @@
  * every POLL_MS for the first POLL_FAST_FOR_MS (quick response while the user is still
  * scrolling), then every POLL_SLOW_MS (fewer CPU wake-ups while the mouse sits idle).
  * Open contacts keep their pull-up (no current) and SENSE-edge interrupts.
+ *
+ * Disabled (setting "wheel", config.c): both pins stay in their reset state (input buffer
+ * disconnected, no pull), so the wheel draws no current in any position.
  */
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/gpio.h>
@@ -39,6 +42,7 @@ static const int8_t qtab[16] = {
 	0, -1, +1, 0,
 };
 
+static bool enabled;
 static uint8_t state;
 static int8_t acc;
 static int8_t last_dir = 1;
@@ -81,9 +85,8 @@ static void process(uint8_t s, bool polled)
 
 		if (n) {
 			last_dir = n > 0 ? 1 : -1;
-			/* mouse.conf: CONFIG_M240_WHEEL_INVERT / CONFIG_M240_WHEEL_MULTIPLIER */
-			n *= CONFIG_M240_WHEEL_MULTIPLIER;
-			atomic_add(&steps, IS_ENABLED(CONFIG_M240_WHEEL_INVERT) ? -n : n);
+			n *= cfg_get(CFG_WHEEL_MULTIPLIER);
+			atomic_add(&steps, cfg_get(CFG_WHEEL_INVERT) ? -n : n);
 			app_input_event();
 		}
 		acc = 0;
@@ -129,6 +132,9 @@ static void exit_lowpower(void)
 static void wheel_isr(const struct device *port, struct gpio_callback *gcb, uint32_t pins)
 {
 	STAT_INC(wheel_irq);
+	if (!enabled) {
+		return;
+	}
 	if (lowpower) {
 		exit_lowpower();
 		k_busy_wait(3); /* let freshly enabled pull-ups settle */
@@ -177,15 +183,34 @@ static void poll_expiry(struct k_timer *t)
 
 int wheel_take_steps(void)
 {
-	if (!IS_ENABLED(CONFIG_M240_WHEEL)) {
-		return 0;
-	}
 	return (int)atomic_set(&steps, 0);
+}
+
+void wheel_set_enabled(bool on)
+{
+	unsigned int key = irq_lock();
+
+	if (on && !enabled) {
+		exit_lowpower();
+		k_busy_wait(3); /* let freshly enabled pull-ups settle */
+		state = read_pins();
+		acc = 0;
+		k_timer_start(&idle_timer, K_MSEC(WHEEL_IDLE_MS), K_NO_WAIT);
+	} else if (!on && enabled) {
+		k_timer_stop(&idle_timer);
+		k_timer_stop(&poll_timer);
+		gpio_pin_configure_dt(&wa, GPIO_DISCONNECTED); /* also removes the interrupt */
+		gpio_pin_configure_dt(&wb, GPIO_DISCONNECTED);
+		lowpower = false;
+		atomic_clear(&steps);
+	}
+	enabled = on;
+	irq_unlock(key);
 }
 
 void wheel_prepare_sleep(void)
 {
-	if (!IS_ENABLED(CONFIG_M240_WHEEL)) {
+	if (!enabled) {
 		return;
 	}
 
@@ -209,13 +234,6 @@ int wheel_init(void)
 {
 	int err;
 
-	if (!IS_ENABLED(CONFIG_M240_WHEEL)) {
-		/* Disabled in mouse.conf: leave both encoder pins in their reset state (input buffer
-		 * disconnected, no pull), so the wheel draws no current in any position. */
-		LOG_INF("wheel disabled (CONFIG_M240_WHEEL=n)");
-		return 0;
-	}
-
 	if (!gpio_is_ready_dt(&wa) || !gpio_is_ready_dt(&wb)) {
 		return -ENODEV;
 	}
@@ -227,10 +245,7 @@ int wheel_init(void)
 	if (err) {
 		return err;
 	}
-	exit_lowpower();
-	k_busy_wait(3);
-	state = read_pins();
-	k_timer_start(&idle_timer, K_MSEC(WHEEL_IDLE_MS), K_NO_WAIT);
-	LOG_INF("wheel ready, state %u%u", state >> 1, state & 1);
+	wheel_set_enabled(cfg_get(CFG_WHEEL));
+	LOG_INF("wheel %s, state %u%u", enabled ? "ready" : "disabled", state >> 1, state & 1);
 	return 0;
 }

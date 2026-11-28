@@ -30,6 +30,20 @@ extern volatile struct m240_stats m240_stats;
 void app_input_event(void);          /* new input data available -> schedule report */
 void app_pair_button(bool pressed);  /* pairing button edge (debounced) */
 
+/* ---- config.c: settings changeable over Bluetooth, defaults from mouse.conf ---- */
+enum cfg_id {
+	CFG_INVERT_X,
+	CFG_INVERT_Y,
+	CFG_SENSITIVITY,      /* percent */
+	CFG_SWAP_BUTTONS,
+	CFG_WHEEL,
+	CFG_WHEEL_INVERT,
+	CFG_WHEEL_MULTIPLIER,
+	CFG_COUNT
+};
+int config_init(void);               /* after hid_init(), before the input modules start */
+int cfg_get(enum cfg_id id);         /* callable from ISR */
+
 /* ---- buttons.c ---- */
 #define BTN_LEFT   BIT(0)
 #define BTN_RIGHT  BIT(1)
@@ -41,6 +55,7 @@ void buttons_prepare_sleep(void);
 /* ---- wheel.c ---- */
 int wheel_init(void);
 int wheel_take_steps(void);          /* detents since last call, + = scroll up */
+void wheel_set_enabled(bool on);
 void wheel_prepare_sleep(void);
 
 /* ---- sensor.c ---- */

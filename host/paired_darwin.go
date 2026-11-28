@@ -25,7 +25,7 @@ func (d *stateDelegate) CentralManagerDidUpdateState(cm cbgo.CentralManager) {
 // findPairedMouse connects to the mouse the Mac is already connected to: CoreBluetooth hands out
 // system-connected peripherals by service (retrieveConnectedPeripheralsWithServices). macOS hides
 // addresses, so the address option is not used here.
-func findPairedMouse(a *bluetooth.Adapter, address string) (bluetooth.Device, error) {
+func findPairedMouse(a *bluetooth.Adapter, address string, service bluetooth.UUID) (bluetooth.Device, error) {
 	cm := cbgo.NewCentralManager(nil)
 	d := &stateDelegate{poweredOn: make(chan struct{}, 1)}
 	cm.SetDelegate(d)
@@ -36,10 +36,10 @@ func findPairedMouse(a *bluetooth.Adapter, address string) (bluetooth.Device, er
 			return bluetooth.Device{}, errors.New("Bluetooth is not available")
 		}
 	}
-	// The update service first; if macOS did not list it, any connected device with a Battery
+	// The wanted service first; if macOS did not list it, any connected device with a Battery
 	// Service is a candidate, checked by connecting.
 	var candidates []cbgo.Peripheral
-	for _, s := range []string{updateServiceUUID.String(), "180F"} {
+	for _, s := range []string{service.String(), "180F"} {
 		u, err := cbgo.ParseUUID(s)
 		if err != nil {
 			continue
@@ -58,7 +58,7 @@ func findPairedMouse(a *bluetooth.Adapter, address string) (bluetooth.Device, er
 		if err != nil {
 			continue
 		}
-		if svcs, err := dev.DiscoverServices([]bluetooth.UUID{updateServiceUUID}); err == nil && len(svcs) > 0 {
+		if svcs, err := dev.DiscoverServices([]bluetooth.UUID{service}); err == nil && len(svcs) > 0 {
 			return dev, nil
 		}
 		_ = dev.Disconnect()

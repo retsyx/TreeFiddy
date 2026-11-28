@@ -552,6 +552,16 @@ int main(void)
 		LOG_ERR("led init: %d", err);
 	}
 
+	err = hid_init();
+	if (err) {
+		LOG_ERR("hid init: %d", err);
+		return 0;
+	}
+	err = config_init(); /* after hid_init(): its service goes after the HID service */
+	if (err) {
+		LOG_ERR("config init: %d", err);
+	}
+
 	err = sensor_init();
 	if (err) {
 		LOG_ERR("sensor init: %d", err);
@@ -563,12 +573,6 @@ int main(void)
 	err = wheel_init();
 	if (err) {
 		LOG_ERR("wheel init: %d", err);
-	}
-
-	err = hid_init();
-	if (err) {
-		LOG_ERR("hid init: %d", err);
-		return 0;
 	}
 
 	bt_conn_auth_cb_register(&auth_cb);

@@ -11,6 +11,7 @@ project(treefiddy)
 
 target_sources(app PRIVATE
 	src/main.c
+	src/config.c
 	src/hid.c
 	src/sensor.c
 	src/wheel.c

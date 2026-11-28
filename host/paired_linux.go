@@ -7,10 +7,10 @@ import (
 	"tinygo.org/x/bluetooth"
 )
 
-// findPairedMouse connects to the mouse the computer is already connected to. BlueZ lists connected
-// devices, with the services it discovered, at the start of a scan. Never call Disconnect on the
-// result: BlueZ would drop the computer's own connection to the mouse.
-func findPairedMouse(a *bluetooth.Adapter, address string) (bluetooth.Device, error) {
+// findPairedMouse connects to the mouse the computer is already connected to, recognised by service.
+// BlueZ lists connected devices, with the services it discovered, at the start of a scan. Never call
+// Disconnect on the result: BlueZ would drop the computer's own connection to the mouse.
+func findPairedMouse(a *bluetooth.Adapter, address string, service bluetooth.UUID) (bluetooth.Device, error) {
 	var addr bluetooth.Address
 	if address != "" {
 		mac, err := bluetooth.ParseMAC(address)
@@ -21,7 +21,7 @@ func findPairedMouse(a *bluetooth.Adapter, address string) (bluetooth.Device, er
 	} else {
 		found := false
 		err := scan(a, 3*time.Second, func(r bluetooth.ScanResult) bool {
-			if r.HasServiceUUID(updateServiceUUID) {
+			if r.HasServiceUUID(service) {
 				addr, found = r.Address, true
 			}
 			return found

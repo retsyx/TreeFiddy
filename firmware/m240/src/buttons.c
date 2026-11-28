@@ -90,7 +90,7 @@ uint8_t buttons_get(void)
 {
 	uint8_t s = (uint8_t)atomic_get(&stable);
 
-	if (IS_ENABLED(CONFIG_M240_SWAP_BUTTONS)) { /* mouse.conf: left-handed */
+	if (cfg_get(CFG_SWAP_BUTTONS)) { /* left-handed */
 		s = (s & ~(BIT(B_LEFT) | BIT(B_RIGHT))) | ((s & BIT(B_LEFT)) << 1) |
 		    ((s & BIT(B_RIGHT)) >> 1);
 	}

@@ -11,14 +11,14 @@ import (
 
 // findPairedMouse connects to a paired Tree Fiddy mouse. Windows creates a device node for every GATT
 // service of a paired device, "BTHLEDEVICE\{<service UUID>}_..._<address>\..."; the node of the
-// update service gives the mouse's address.
-func findPairedMouse(a *bluetooth.Adapter, address string) (bluetooth.Device, error) {
+// given service gives the mouse's address.
+func findPairedMouse(a *bluetooth.Adapter, address string, service bluetooth.UUID) (bluetooth.Device, error) {
 	var mac bluetooth.MAC
 	var err error
 	if address != "" {
 		mac, err = bluetooth.ParseMAC(address)
 	} else {
-		mac, err = pairedMouseAddress()
+		mac, err = pairedMouseAddress(service)
 	}
 	if err != nil {
 		return bluetooth.Device{}, err
@@ -26,8 +26,8 @@ func findPairedMouse(a *bluetooth.Adapter, address string) (bluetooth.Device, er
 	return a.Connect(bluetooth.Address{MACAddress: bluetooth.NewMACAddress(mac, true)}, bluetooth.ConnectionParams{})
 }
 
-func pairedMouseAddress() (bluetooth.MAC, error) {
-	want := "{" + strings.ToUpper(updateServiceUUID.String()) + "}"
+func pairedMouseAddress(service bluetooth.UUID) (bluetooth.MAC, error) {
+	want := "{" + strings.ToUpper(service.String()) + "}"
 	// Connected (present) devices first, then any paired one
 	for _, flags := range []windows.DIGCF{windows.DIGCF_ALLCLASSES | windows.DIGCF_PRESENT, windows.DIGCF_ALLCLASSES} {
 		devs, err := windows.SetupDiGetClassDevsEx(nil, "BTHLEDEVICE", 0, flags, 0, "")

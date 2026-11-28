@@ -144,19 +144,21 @@ bool sensor_read_motion(int16_t *dx, int16_t *dy)
 		y = ny;
 		break;
 	}
-	if (IS_ENABLED(CONFIG_M240_SENSOR_INVERT_X)) {
+	if (cfg_get(CFG_INVERT_X)) {
 		x = -x;
 	}
-	if (IS_ENABLED(CONFIG_M240_SENSOR_INVERT_Y)) {
+	if (cfg_get(CFG_INVERT_Y)) {
 		y = -y;
 	}
 
-	/* Sensitivity (mouse.conf: CONFIG_M240_SENSITIVITY_PERCENT); fractional counts carry over */
-	if (CONFIG_M240_SENSITIVITY_PERCENT != 100) {
+	/* Sensitivity in percent; fractional counts carry over */
+	int pct = cfg_get(CFG_SENSITIVITY);
+
+	if (pct != 100) {
 		static int32_t rem_x, rem_y;
 
-		x = x * CONFIG_M240_SENSITIVITY_PERCENT + rem_x;
-		y = y * CONFIG_M240_SENSITIVITY_PERCENT + rem_y;
+		x = x * pct + rem_x;
+		y = y * pct + rem_y;
 		rem_x = x % 100;
 		rem_y = y % 100;
 		x /= 100;
