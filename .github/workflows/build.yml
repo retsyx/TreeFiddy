@@ -1,0 +1,116 @@
+# Builds the release firmware and the treefiddy-config tool on every commit.
+# Artifacts of each run:
+#   treefiddy-<version>-swd-flash.hex    whole flash image (MCUboot + updater + firmware): flash over SWD
+#   treefiddy-<version>-ble-update.bin   firmware only: treefiddy-config -update over Bluetooth
+#   treefiddy-config                     the tool for Linux, Windows and macOS
+name: Build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware:
+    name: Firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The SDK version is the default in tools/ncs-env.sh, so local and CI builds use the same one.
+      - name: Read the nRF Connect SDK version
+        id: ncs
+        run: |
+          VER=$(sed -n 's/^NCS_VERSION=\${NCS_VERSION:-\(v[^}]*\)}$/\1/p' tools/ncs-env.sh)
+          [ -n "$VER" ] || { echo "::error::no NCS_VERSION default in tools/ncs-env.sh"; exit 1; }
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Install nrfutil
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/nrfutil" \
+            https://files.nordicsemi.com/artifactory/swtools/external/nrfutil/executables/x86_64-unknown-linux-gnu/nrfutil
+          chmod +x "$HOME/.local/bin/nrfutil"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/nrfutil" install sdk-manager
+          "$HOME/.local/bin/nrfutil" sdk-manager config install-dir set "$HOME/ncs"
+
+      - name: Restore the nRF Connect SDK
+        id: ncs-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/ncs
+          key: ncs-${{ runner.os }}-${{ steps.ncs.outputs.version }}
+
+      - name: Install the nRF Connect SDK
+        if: steps.ncs-cache.outputs.cache-hit != 'true'
+        run: |
+          nrfutil sdk-manager install "${{ steps.ncs.outputs.version }}"
+          rm -rf "$HOME/ncs/downloads" "$HOME/ncs/tmp"
+
+      # Saved right after the install, so a failing firmware build does not discard it.
+      - name: Save the nRF Connect SDK
+        if: steps.ncs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/ncs
+          key: ${{ steps.ncs-cache.outputs.cache-primary-key }}
+
+      - name: Build the release firmware
+        run: scripts/build.sh --release
+
+      - name: Show the build log
+        if: failure()
+        run: cat firmware/m240/build.log || true
+
+      - name: Name the images for their purpose
+        id: images
+        run: |
+          BUILD=firmware/m240/build
+          BIN=$(ls "$BUILD"/treefiddy-*.bin)
+          VER=${BIN##*/treefiddy-}; VER=${VER%.bin}
+          cp "$BUILD/merged.hex" "$BUILD/treefiddy-$VER-swd-flash.hex"
+          cp "$BIN" "$BUILD/treefiddy-$VER-ble-update.bin"
+          echo "swd=$BUILD/treefiddy-$VER-swd-flash.hex" >> "$GITHUB_OUTPUT"
+          echo "ble=$BUILD/treefiddy-$VER-ble-update.bin" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the SWD flash image
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.images.outputs.swd }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the Bluetooth update image
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.images.outputs.ble }}
+          archive: false
+          if-no-files-found: error
+
+  config-tool:
+    name: treefiddy-config
+    # The macOS binary uses CoreBluetooth through cgo, so it must be built on a Mac; the Linux and
+    # Windows binaries cross-compile there too.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: host/go.mod
+          cache-dependency-path: host/go.sum
+
+      - name: Build treefiddy-config for all platforms
+        run: scripts/build-tools.sh
+
+      - name: Upload treefiddy-config
+        uses: actions/upload-artifact@v7
+        with:
+          name: treefiddy-config
+          path: host/build/
+          if-no-files-found: error
