@@ -6,7 +6,7 @@ There is an [STL file](./Debugger%20Wire%20Harness.stl) for quickly printing the
 
 Once the board is out of the mouse case, remove the scroll wheel, and locate the pins on the underside of the mouse board. Highlighted in red in the image below.
 
-<img src="pins.png" alt="SWDIO pins" style="vertical-align: middle; padding: 10px; width: 300px">
+<div align="center"><img src="pins.png" alt="SWDIO pins" style="vertical-align: middle; padding: 10px; width: 300px"></div>
 
 The pin names all appear below the actual pin pads which are labeled with Test Point (TP) designators.
 
