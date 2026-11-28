@@ -1,0 +1,20 @@
+/* MCUboot devicetree overlay. Replaces MCUboot's own app.overlay, so it sets the code partition too. */
+/ {
+	chosen {
+		zephyr,code-partition = &boot_partition;
+	};
+
+	/* The bottom (pairing) button, held at power-on, starts the BLE updater */
+	aliases {
+		mcuboot-button0 = &pair_button;
+	};
+
+	buttons {
+		compatible = "gpio-keys";
+
+		pair_button: button_pair {
+			gpios = <&gpio0 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+			label = "Pairing button";
+		};
+	};
+};

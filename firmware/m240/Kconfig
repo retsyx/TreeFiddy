@@ -202,4 +202,11 @@ config LOG
 config USE_SEGGER_RTT
 	default y if M240_DEBUG_LOG
 
+# Release builds run from MCUboot's 152 KB slot0, which the image only fits with link-time optimisation
+config LTO
+	default y if BOOTLOADER_MCUBOOT
+
+config ISR_TABLES_LOCAL_DECLARATION
+	default y if BOOTLOADER_MCUBOOT
+
 source "Kconfig.zephyr"

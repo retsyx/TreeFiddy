@@ -1,0 +1,21 @@
+/* Zephyr's open-source Bluetooth controller instead of the SoftDevice Controller: ~20 KB smaller,
+ * which is what lets the updater fit its slot next to MCUmgr. */
+/ {
+	chosen {
+		zephyr,bt-hci = &bt_hci_controller;
+	};
+};
+
+&bt_hci_sdc {
+	status = "disabled";
+};
+
+&bt_hci_controller {
+	status = "okay";
+};
+
+/* That controller uses TIMER1 for radio Tx/Rx switching; the LED pulse train must not share it
+ * (it broke advertising and connections), so drive it from TIMER2 instead. */
+&sw_pwm {
+	generator = <&timer2>;
+};

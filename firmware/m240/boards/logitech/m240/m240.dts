@@ -12,7 +12,9 @@
 	chosen {
 		zephyr,sram = &sram0;
 		zephyr,flash = &flash0;
-		zephyr,code-partition = &code_partition;
+		zephyr,code-partition = &slot0_partition;
+		/* Byte the mouse firmware sets to make MCUboot start the updater (retained over reset) */
+		zephyr,boot-mode = &boot_mode0;
 	};
 
 	/* Board signals consumed directly by the application (src/board_pins.h). */
@@ -59,23 +61,49 @@
 	sense-edge-mask = <0x60030103>;
 };
 
+/* MCUboot firmware-loader layout (release builds): MCUboot starts the mouse firmware in slot0, or
+ * the BLE updater in slot1. Standalone debug builds replace boot/slot0/slot1 with one code
+ * partition (firmware/m240/standalone.overlay); the storage partition is the same in both, so
+ * bonds survive switching between them. */
 &flash0 {
 	partitions {
 		ranges;
 		#address-cells = <1>;
 		#size-cells = <1>;
 
-		code_partition: partition@0 {
+		boot_partition: partition@0 {
 			compatible = "zephyr,mapped-partition";
-			label = "image-0";
-			reg = <0x00000000 0x3c000>;
+			label = "mcuboot";
+			reg = <0x00000000 0x3000>;
 		};
 
-		storage_partition: partition@3c000 {
+		slot0_partition: partition@3000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-0";
+			reg = <0x00003000 0x26000>;
+		};
+
+		slot1_partition: partition@29000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-1";
+			reg = <0x00029000 0x15000>;
+		};
+
+		storage_partition: partition@3e000 {
 			compatible = "zephyr,mapped-partition";
 			label = "storage";
-			reg = <0x0003c000 0x4000>;
+			reg = <0x0003e000 0x2000>;
 		};
+	};
+};
+
+&gpregret1 {
+	status = "okay";
+
+	boot_mode0: boot_mode@0 {
+		compatible = "zephyr,retention";
+		status = "okay";
+		reg = <0x0 0x1>;
 	};
 };
 

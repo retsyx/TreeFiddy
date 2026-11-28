@@ -51,7 +51,11 @@ proc m240_uicr_approtect_off {} {
 # Always start from a freshly booted, running CPU: if the mouse is asleep (System OFF) a debugger sees an
 # emulated System OFF where memory reads still work but the CPU cannot run OpenOCD's flash loader. A CTRL-AP
 # soft reset wakes it; the firmware re-opens APPROTECT from UICR within microseconds of boot.
+# DHCSR.C_DEBUGEN is set first: with it, MCUboot leaves its own and the updater's flash writable (no ACL
+# lock, firmware/m240/sysbuild/mcuboot_hooks), so release images can be reflashed. Fails harmlessly on
+# a locked chip.
 proc m240_wake {} {
+    catch {mww 0xE000EDF0 0xA05F0001}
     nrf52.dap apreg 1 0x00 1
     sleep 5
     nrf52.dap apreg 1 0x00 0

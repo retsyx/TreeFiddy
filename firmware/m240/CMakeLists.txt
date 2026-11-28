@@ -18,3 +18,5 @@ target_sources(app PRIVATE
 	src/battery.c
 	src/led.c
 )
+# Release builds (sysbuild + MCUboot): the service the host update tool talks to
+target_sources_ifdef(CONFIG_BOOTLOADER_MCUBOOT app PRIVATE src/update.c)

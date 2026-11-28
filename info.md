@@ -591,7 +591,7 @@ interrupt uses the low-power GPIO SENSE/PORT mechanism instead of GPIOTE channel
 - BLE HID mouse (HOGP): 3 buttons, 16-bit X/Y, 8-bit wheel in one input report; boot-mouse
   protocol supported; Battery Service (from the COMP measurement of P0.04) and Device Information.
 - Advertises as **"Tree Fiddy"** from the chip's factory random-static address
-  (FICR DEVICEADDR, §5). LE Secure Connections, Just Works, bond stored in flash (NVS, last 16 KB).
+  (FICR DEVICEADDR, §5). LE Secure Connections, Just Works, bond stored in flash (NVS, last 8 KB).
 - One host. No bond → pairing mode automatically. **Hold the bottom button 3 s** → forget the host
   and become discoverable (180 s). Outside pairing mode, new pairing attempts are rejected.
 - Reconnect: fast (20–30 ms) then slow (100–150 ms) advertising for 60 s; links that never encrypt
@@ -621,7 +621,7 @@ are in `firmware/m240/Kconfig`.
 
 ```
 tools/fw.sh                         # pristine build, flash over the Pi, attach RTT log
-tools/fw.sh --release               # release build: CONFIG_M240_DEBUG_LOG=n (no logging/RTT)
+tools/fw.sh --release               # release set (§14): MCUboot + updater + firmware, no logging/RTT
 tools/fw.sh -- -DCONFIG_M240_IDLE_SLEEP_S=20   # one-off option override
 scripts/log.sh                      # live log (SEGGER RTT via OpenOCD)
 ```
@@ -659,8 +659,9 @@ measuring, run `~/m240/swd_release.sh` on the Pi (clears CDBGPWRUPREQ/CSYSPWRUPR
 parks the level shifter mouse-side high-Z); no power cycle needed. `swd_attach.sh` (or `fw.sh`)
 reconnects.
 
-**Resource use:** debug build 188 KB flash (72 %), 31.1 KB RAM (95 %); release build (no logging)
-159 KB flash (61 %), 27.5 KB RAM (84 %).
+**Resource use:** debug build (standalone) 188 KB flash, 31.1 KB RAM (95 %); release build (no
+logging, LTO) 148 KB of the 152 KB MCUboot slot, 27.5 KB RAM (84 %). Without LTO the release image is
+159 KB and would not fit the slot.
 
 **Verified on hardware:** buttons, wheel (every notch, both directions), motion, axis directions
 and scroll direction (operator, macOS), pairing via the button, bond persistence across reflash,
@@ -672,3 +673,66 @@ seen: BlueZ 5.82 (15 ms / latency 30) and macOS (7.5 ms / latency 44 / 2 s timeo
 mechanism as the buttons); no current measurement yet (no ammeter in the loop); default
 sensitivity is the sensor's power-on resolution (~750 CPI; `CONFIG_M240_SENSITIVITY_PERCENT=133`
 ≈ the original 1000 DPI).
+
+## 14. Bluetooth firmware updates (MCUboot + updater, 2026-11-27)
+
+Release builds (`scripts/build.sh --release`, sysbuild) are three images. No signing: MCUboot only
+checks each image's SHA-256.
+
+| Partition | Address | Size | Content |
+|---|---|---|---|
+| `boot_partition` | `0x00000` | 12 KB | MCUboot (~10 KB), firmware-loader mode — `firmware/m240/sysbuild/mcuboot/` |
+| `slot0_partition` | `0x03000` | 152 KB | mouse firmware (148 KB, needs LTO) |
+| `slot1_partition` | `0x29000` | 84 KB | updater (~80 KB) — `firmware/updater/` |
+| `storage_partition` | `0x3E000` | 8 KB | bonds (NVS), also used by debug builds |
+
+Debug builds stay standalone (`firmware/m240/standalone.overlay`: one code partition `0x0–0x3E000`):
+with logging they are ~175 KB even with LTO, too big for slot0. Flashing one replaces MCUboot and the
+updater; flashing a release build restores them. Bonds survive both (same storage partition).
+
+**MCUboot** runs at every reset and starts the updater instead of slot0 when (a) the mouse firmware
+set the retained boot-mode byte (GPREGRET1, `zephyr,boot-mode`), (b) the bottom button (P0.01) is held
+≥1 s at power-on — MCUboot honours the pin only when RESETREAS is 0, i.e. battery insertion, not a wake
+from System OFF, or (c) slot0 has no valid image. It hash-checks each image once and records that in
+the slot trailer (`MCUBOOT_VALIDATE_PRIMARY_SLOT_ONCE`, set by `sysbuild/mcuboot_hooks` because Kconfig
+offers it only for single-slot mode): checking the 148 KB image takes ~340 ms on this chip (no flash
+cache), reset-to-firmware is now ~4 ms. Before jumping, the hook write-protects MCUboot and the updater
+with the ACL (verified: regions `0x0+0x3000` and `0x29000+0x15000`, perm 2), unless `DHCSR.C_DEBUGEN` is
+set; `m240_wake` (tools/m240_procs.tcl) sets it so both regions stay reflashable over SWD.
+
+**Mouse firmware** (`src/update.c`, release builds only): GATT service
+`aacb0001-7758-4ab2-a227-5f29afbf6455`, encryption required — info `aacb0002` (read
+`[1, major, minor, patch, updater ID LE16]`, version from `firmware/m240/VERSION`) and control
+`aacb0003` (write `0x01`: disconnect, set the boot mode, reboot). Updater ID = low 16 bits of
+FICR.DEVICEID[0].
+
+**Updater:** Zephyr's open-source controller (with the SoftDevice Controller it is ~98 KB and does not
+fit); advertises "Tree Fiddy Update XXXX" from the FICR address with the low byte inverted, no pairing;
+MCUmgr SMP image upload straight into slot0 (progressive, partial erase; slot0's trailer is scrambled
+before the first write, so MCUboot rejects an interrupted upload) and reset; LED double blink while
+waiting, steady while connected; System OFF after 5 min without a connection; keeps feeding (or starts)
+the 20 s watchdog, which survives the soft reset from the mouse firmware.
+
+**Host tool** (`host/`, Go + `tinygo.org/x/bluetooth`): finds the paired mouse per OS (BlueZ lists
+connected devices with their services; CoreBluetooth `retrieveConnectedPeripheralsWithServices`;
+Windows `BTHLEDEVICE\{service}_…_<address>` device nodes), reads the info, sends the control command,
+then finds the updater by name and uploads with a minimal SMP/CBOR client. A lost connection is retried
+— MCUmgr resumes an upload of the same image (same SHA-256). Linux/Windows binaries cross-compile
+without cgo; the macOS one needs cgo (built on a Mac, universal).
+
+**Gotchas found here:**
+
+- The open-source controller does Tx/Rx switching in software on TIMER1 (no hardware tIFS with
+  `BT_CTLR_RADIO_ENABLE_FAST`). The LED's `sw_pwm` also defaults to TIMER1; sharing it broke
+  advertising and connections in the updater, so its `app.overlay` moves the LED to TIMER2.
+- The controller's "advanced" options take values only with `BT_CTLR_ADVANCED_FEATURES=y`. Both the
+  late-prepare assert and a development assert (`BT_CTLR_ASSERT_DEBUG`) fired in the updater; both off.
+- An MCUboot config directory (`sysbuild/mcuboot/`) replaces MCUboot's own `app.overlay`: it has to set
+  `zephyr,code-partition = &boot_partition`, or MCUboot links into slot0.
+- With the SWD debugger attached, the updater's Bluetooth link is unreliable (uploads drop): detach
+  (`scripts/detach.sh`) before testing updates.
+
+**Measured** (Pi 5, BlueZ 5.82): 148 KB upload ~21 s, whole update ~26 s; 8 of 8 consecutive updates
+succeeded (one with an automatic reconnect). Interrupted upload → reset → MCUboot starts the updater →
+`-recover` completes. macOS: recovery upload in 24 s. **Not tested:** Windows; macOS with a paired mouse;
+the bottom-button entry; the updater LED by eye.

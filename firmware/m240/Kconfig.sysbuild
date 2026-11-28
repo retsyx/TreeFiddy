@@ -1,0 +1,8 @@
+# Release builds: the BLE updater (firmware/updater) is MCUboot's firmware loader image (slot1_partition).
+config FIRMWARE_LOADER_IMAGE_NAME
+	default "updater"
+
+config FIRMWARE_LOADER_IMAGE_PATH
+	default "$(APP_DIR)/../updater"
+
+source "${ZEPHYR_BASE}/share/sysbuild/Kconfig"

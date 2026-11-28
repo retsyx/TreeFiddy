@@ -13,6 +13,7 @@ This project uses a Raspberry Pi and a Texas Instruments SN74AXC4T774 level shif
 - An SN74AXC4T774 level shifter (dual supply, per-bit direction). A convenient breakout board for the chip is [available on DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74AXC4T774EVM/10313733?s=N4IgTCBcDaIMoDkDsAWAggDQMIoCpNRAF0BfIA). Or a USB debugger as noted above.
 - A Mac or Linux PC with the **nRF Connect SDK v3.4.1** and its toolchain
   (`nrfutil sdk-manager install v3.4.1`. To use another version: set `NCS_VERSION`. Windows WSL may work as well.
+- To build the Bluetooth update tool: **Go 1.25** or later (the macOS version only builds on a Mac).
 
 All scripts talk to the Pi as `pi@raspberrypi.local`; for another user or host set `export M240_PI=user@host`.
 
@@ -52,9 +53,12 @@ Copies the SWD helpers to `~/m240` on the Pi, installs OpenOCD if needed and che
 ## Build the firmware
 
 ```
-scripts/build.sh          # --release: no debug logging (smaller, ~20 µA less idle current)
-                          # -- -DCONFIG_...=...: one-off setting overrides
+scripts/build.sh --release   # the normal firmware: bootloader + Bluetooth updater + mouse firmware
+scripts/build.sh             # debug build: log over SWD (development; cannot be updated over Bluetooth)
+                             # -- -DCONFIG_...=...: one-off setting overrides
 ```
+
+A release build produces `firmware/m240/build/merged.hex` (flashed in "Flash") and `firmware/m240/build/treefiddy-<version>.bin` (for "Update over Bluetooth"). The version is in `firmware/m240/VERSION`.
 
 ## Power the mouse
 
@@ -74,6 +78,8 @@ Mass-erases the nRF52820 and unlocks its debug port. Flash right away: a blank c
 scripts/flash.sh          # --detach: release the debugger afterwards;  optional: file.hex
 ```
 
+Flashes the last build. A mouse that ran a Tree Fiddy build from before the Bluetooth updater needs `scripts/erase.sh` first (the flash layout changed), and pairing again afterwards.
+
 While the debugger holds the SWD port the chip draws ~1.8 mA instead of ~60 µA: use `--detach`
 (or `scripts/detach.sh`) before relying on the battery, or remove the wires.
 
@@ -83,12 +89,29 @@ With no pairing stored the mouse is discoverable as **Tree Fiddy** — pair it i
 
 LED: fast blink = pairing mode, slow blink = reconnecting, 2 s on = connected, 5 quick flashes = low battery. The mouse sleeps after 15 min without use; a click, movement or the wheel wakes it.
 
+## Update over Bluetooth
+
+No wires needed once a release build is on the mouse. With the mouse paired and awake:
+
+```
+scripts/build-tools.sh    # once: the update tool for macOS, Linux and Windows, in host/build/
+scripts/update.sh         # update the mouse with the last release build;  -info: show its version
+```
+
+On another computer, run the matching tool from `host/build/` (a single file, nothing to install) with the `.bin`: `treefiddy-update treefiddy-0.2.0.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
+
+- **No working firmware:** hold the bottom button while inserting the battery, for 1 s, then run the tool with `-recover`. Update mode ends by itself after 5 min without a connection (the mouse sleeps; click to wake it).
+- **macOS:** allow Bluetooth access for the terminal when asked. A downloaded tool may need `xattr -d com.apple.quarantine treefiddy-update-macos` first.
+- **Linux:** needs BlueZ (`bluetoothd`). **Windows:** Windows 10 1703 or later.
+
 ## Helper scripts
 
 | Script | Purpose |
 |---|---|
 | `scripts/log.sh [lines]` | follow the debug log (debug builds) |
 | `scripts/detach.sh` | release the debugger without unplugging it |
+| `scripts/build-tools.sh` | build the Bluetooth update tool for all platforms (needs Go) |
+| `scripts/update.sh` | update the paired mouse over Bluetooth (`-info`, `-recover`, or a `.bin`) |
 | `tools/fw.sh` | build + flash in one step (same options as `build.sh`) |
 
 ## Configuration: `firmware/m240/mouse.conf`
