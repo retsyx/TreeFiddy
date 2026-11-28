@@ -12,7 +12,7 @@ This project uses a Raspberry Pi and a Texas Instruments SN74AXC4T774 level shif
 - A Raspberry Pi with a 40-pin header, ideally with passwordless sudo, or you will need to reset and flash the mouse as root.
 - An SN74AXC4T774 level shifter (dual supply, per-bit direction). A convenient breakout board for the chip is [available on DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74AXC4T774EVM/10313733?s=N4IgTCBcDaIMoDkDsAWAggDQMIoCpNRAF0BfIA). Or a USB debugger as noted above.
 - A Mac or Linux PC with the **nRF Connect SDK v3.4.1** and its toolchain
-  (`nrfutil sdk-manager install v3.4.1`. To use another version: set `NCS_VERSION`. Windows WSL may work as well.
+  (`nrfutil sdk-manager install v3.4.1`. To use another version: set `NCS_VERSION`.) Windows WSL may work as well.
 - To build the Bluetooth tool (`treefiddy-config`): **Go 1.25** or later (the macOS version only builds on a Mac).
 
 All scripts talk to the Pi as `pi@raspberrypi.local`; for another user or host set `export M240_PI=user@host`.
