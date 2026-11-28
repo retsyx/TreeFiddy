@@ -2,7 +2,7 @@
 build/
 build.log
 
-# Build artefacts of the bare-metal images (firmware/keepalive, firmware/probe)
+# Build artefacts of the bare-metal images (research/keepalive, research/probe)
 *.elf
 *.hex
 *.bin

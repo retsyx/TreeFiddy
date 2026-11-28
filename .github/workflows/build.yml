@@ -5,6 +5,7 @@
 #   treefiddy-config                     the tool for Linux, Windows and macOS
 name: Build
 
+# Each job skips pull requests from branches of this repository: their pushes are built already.
 on: [push, pull_request]
 
 permissions:
@@ -17,6 +18,7 @@ concurrency:
 jobs:
   firmware:
     name: Firmware
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -94,6 +96,7 @@ jobs:
 
   config-tool:
     name: treefiddy-config
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     # The macOS binary uses CoreBluetooth through cgo, so it must be built on a Mac; the Linux and
     # Windows binaries cross-compile there too.
     runs-on: macos-latest

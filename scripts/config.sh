@@ -9,13 +9,13 @@
 #        scripts/config.sh -h                     all options (firmware updates: scripts/update.sh)
 . "$(dirname "$0")/common.sh"
 case "$(uname -s)-$(uname -m)" in
-  Darwin-*)                   TOOL=treefiddy-config-macos ;;
-  Linux-x86_64)               TOOL=treefiddy-config-linux-amd64 ;;
-  Linux-aarch64)              TOOL=treefiddy-config-linux-arm64 ;;
-  Linux-armv7l | Linux-armv6l) TOOL=treefiddy-config-linux-arm ;;
+  Darwin-*)                   NAME=treefiddy-config-macos ;;
+  Linux-x86_64)               NAME=treefiddy-config-linux-amd64 ;;
+  Linux-aarch64)              NAME=treefiddy-config-linux-arm64 ;;
+  Linux-armv7l | Linux-armv6l) NAME=treefiddy-config-linux-arm ;;
   *) die "unsupported computer: run a tool from host/build directly" ;;
 esac
-TOOL="$ROOT/host/build/$TOOL"
+TOOL="$ROOT/host/build/$NAME"
 [ -x "$TOOL" ] && [ -z "$(find "$ROOT/host" -newer "$TOOL" \( -name '*.go' -o -name 'go.*' \))" ] ||
-  "$ROOT/scripts/build-tools.sh" > /dev/null || die "building treefiddy-config failed"
+  "$ROOT/scripts/build-tools.sh" "$NAME" > /dev/null || die "building treefiddy-config failed"
 exec "$TOOL" "$@"
