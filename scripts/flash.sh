@@ -5,10 +5,12 @@
 # Usage: scripts/flash.sh [--detach] [file.hex]
 #   --detach   release the debugger afterwards (normal power consumption while the wires stay attached)
 #   file.hex   image to flash (default: the last build - firmware/m240/build/merged.hex for a release
-#              build, firmware/m240/build/zephyr/zephyr.hex for a debug build)
+#              build, firmware/m240/build/zephyr/zephyr.hex for a debug build; in a release bundle,
+#              its treefiddy-<version>-swd-flash.hex)
 . "$(dirname "$0")/common.sh"
 DETACH=0; HEX="$BUILD/zephyr/zephyr.hex"
 [ -f "$BUILD/merged.hex" ] && HEX="$BUILD/merged.hex"
+[ -n "$BUNDLE" ] && for HEX in "$ROOT"/treefiddy-*-swd-flash.hex; do :; done
 while [ $# -gt 0 ]; do
   case "$1" in
     --detach) DETACH=1 ;;

@@ -31,4 +31,4 @@ treefiddy-config -update firmware.bin     # update the paired, connected mouse
 treefiddy-config -recover firmware.bin    # the mouse is already in update mode
 ```
 
-`firmware.bin` is the `firmware/m240/build/treefiddy-<version>.bin` that `scripts/build.sh --release` produces. `-h` lists all options; `TFC_DEBUG=1` prints every Bluetooth scan result.
+`firmware.bin` is the `firmware/m240/build/treefiddy-<version>.bin` that `scripts/build.sh --release` produces, or a release's `treefiddy-<version>-ble-update.bin`; releases also have the tool built for each platform. `-h` lists all options; `TFC_DEBUG=1` prints every Bluetooth scan result.

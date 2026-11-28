@@ -1,12 +1,17 @@
-# Builds the release firmware and the treefiddy-config tool on every commit.
-# Artifacts of each run:
+# Builds the release firmware and the treefiddy-config tool on every commit; release.yml runs it for
+# v* tags. Artifacts of each run:
 #   treefiddy-<version>-swd-flash.hex    whole flash image (MCUboot + updater + firmware): flash over SWD
 #   treefiddy-<version>-ble-update.bin   firmware only: treefiddy-config -update over Bluetooth
 #   treefiddy-config                     the tool for Linux, Windows and macOS
 name: Build
 
 # Each job skips pull requests from branches of this repository: their pushes are built already.
-on: [push, pull_request]
+# Tag pushes are left to release.yml, which calls this workflow.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
 
 permissions:
   contents: read

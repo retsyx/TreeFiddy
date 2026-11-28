@@ -14,11 +14,32 @@ This project uses a Raspberry Pi and a Texas Instruments SN74AXC4T774 level shif
 - A Logitech M240 Silent Bluetooth Mouse.
 - A Raspberry Pi with a 40-pin header, ideally with passwordless sudo, or you will need to reset and flash the mouse as root.
 - An SN74AXC4T774 level shifter (dual supply, per-bit direction). A convenient breakout board for the chip is [available on DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74AXC4T774EVM/10313733?s=N4IgTCBcDaIMoDkDsAWAggDQMIoCpNRAF0BfIA). Or a USB debugger as noted above.
-- A Mac or Linux PC with the **nRF Connect SDK v3.4.1** and its toolchain
-  (`nrfutil sdk-manager install v3.4.1`. To use another version: set `NCS_VERSION`.) Windows WSL may work as well.
-- To build the Bluetooth tool (`treefiddy-config`): **Go 1.25** or later (the macOS version only builds on a Mac).
+- A Mac or Linux PC. Windows WSL may work as well.
+- The firmware: either a [release](#use-a-release), or build it yourself from a checkout of this repository, which needs:
+  - The **nRF Connect SDK v3.4.1** and its toolchain (`nrfutil sdk-manager install v3.4.1`. To use another version: set `NCS_VERSION`.)
+  - To build the Bluetooth tool (`treefiddy-config`): **Go 1.25** or later (the macOS version only builds on a Mac).
 
 All scripts talk to the Pi as `pi@raspberrypi.local`; for another user or host set `export M240_PI=user@host`.
+
+## Use a release
+
+Each [release](https://github.com/retsyx/TreeFiddy/releases) has the built firmware and tools, so neither the nRF Connect SDK nor Go is needed:
+
+| File | Use |
+|---|---|
+| `treefiddy-<version>-bundle.tar.gz` | the files below plus the scripts and the Pi's SWD helpers |
+| `treefiddy-<version>-swd-flash.hex` | whole flash image (bootloader + updater + firmware), for "Flash" |
+| `treefiddy-<version>-ble-update.bin` | the firmware, for "Update over Bluetooth" |
+| `treefiddy-config-<platform>` | the Bluetooth tool, a single file (`-macos` is universal) |
+
+To flash the mouse, or to update it with the scripts, download the bundle and unpack it:
+
+```
+tar xzf treefiddy-0.2.0-bundle.tar.gz
+cd treefiddy-0.2.0-bundle
+```
+
+Run the scripts in the rest of this document from there, and skip "Build the firmware" and `scripts/build-tools.sh`: `scripts/flash.sh` flashes the bundle's `.hex`, `scripts/update.sh` sends its `.bin`, and `scripts/config.sh` runs its `treefiddy-config` (clearing the macOS download quarantine first). Updating or changing settings without the scripts, on Windows for example, only needs the tool and the `.bin`: see "Update over Bluetooth".
 
 ## Setup the mouse for programming
 
@@ -55,6 +76,8 @@ Copies the SWD helpers to `~/m240` on the Pi, installs OpenOCD if needed and che
 
 ## Build the firmware
 
+Not needed with a [release bundle](#use-a-release).
+
 ```
 scripts/build.sh --release   # the normal firmware: bootloader + Bluetooth updater + mouse firmware
 scripts/build.sh             # debug build: log over SWD (development; cannot be updated over Bluetooth)
@@ -81,7 +104,7 @@ Mass-erases the nRF52820 and unlocks its debug port. Flash right away: a blank c
 scripts/flash.sh          # --detach: release the debugger afterwards;  optional: file.hex
 ```
 
-Flashes the last build. A mouse that ran a Tree Fiddy build from before the Bluetooth updater needs `scripts/erase.sh` first (the flash layout changed), and pairing again afterwards.
+Flashes the last build, or in a release bundle the bundle's firmware. A mouse that ran a Tree Fiddy build from before the Bluetooth updater needs `scripts/erase.sh` first (the flash layout changed), and pairing again afterwards.
 
 While the debugger holds the SWD port the chip draws ~1.8 mA instead of ~60 µA: use `--detach`
 (or `scripts/detach.sh`) before relying on the battery, or remove the wires.
@@ -98,15 +121,15 @@ No wires needed once a release build is on the mouse. With the mouse paired and 
 
 ```
 scripts/build-tools.sh    # once: treefiddy-config, the Bluetooth tool, for macOS, Linux and Windows, in host/build/
-scripts/update.sh         # update the mouse with the last release build
+scripts/update.sh         # update the mouse with the last release build, or the release bundle's firmware
 scripts/config.sh -info   # show the mouse's firmware version
 ```
 
-On another computer, run the matching `treefiddy-config` from `host/build/` (a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.2.0.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
+On another computer, Windows included, run the matching `treefiddy-config` from a [release](#use-a-release) or from `host/build/` (a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.2.0-ble-update.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
 
 - **No working firmware:** hold the bottom button while inserting the battery, for 1 s, then run `scripts/update.sh -recover` (or `treefiddy-config -recover firmware.bin`). Update mode ends by itself after 5 min without a connection (the mouse sleeps; click to wake it).
-- **macOS:** allow Bluetooth access for the terminal when asked. A downloaded tool may need `xattr -d com.apple.quarantine treefiddy-config-macos` first.
-- **Linux:** needs BlueZ (`bluetoothd`). **Windows:** Windows 10 1703 or later.
+- **macOS:** allow Bluetooth access for the terminal when asked. A tool downloaded on its own needs `chmod +x treefiddy-config-macos` and may need `xattr -d com.apple.quarantine treefiddy-config-macos` first.
+- **Linux:** needs BlueZ (`bluetoothd`); a tool downloaded on its own needs `chmod +x` first. **Windows:** Windows 10 1703 or later.
 
 ## Change settings over Bluetooth
 
@@ -172,6 +195,16 @@ Edit, then rebuild and flash. Defaults shown. Options with a setting name are on
 | `BT_PERIPHERAL_PREF_LATENCY`, `_TIMEOUT` | 30, 400 | preferred latency (events) and timeout (×10 ms) |
 | `M240_DEBUG_LOG` | y | debug log over SEGGER RTT and activity counters (`build.sh --release` = n) |
 | `M240_WHEEL_DEBUG`, `M240_SENSOR_DEBUG` | n | extra wheel / sensor logging |
+
+## Make a release
+
+Set the version in `firmware/m240/VERSION` and commit, then tag that commit `v<version>` and push the tag:
+
+```
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The Release workflow (`.github/workflows/release.yml`) builds the firmware and `treefiddy-config` and publishes a GitHub release with the files listed in [Use a release](#use-a-release). It fails if the tag does not match `VERSION`.
 
 ## More
 
