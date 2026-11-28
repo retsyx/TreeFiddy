@@ -4,7 +4,7 @@ The initial firmware flash of the Logitech M240 Bluetooth Mouse requires attachi
 
 There is an [STL file](./Debugger%20Wire%20Harness.stl) for quickly printing the harness, and a [STEP model](./Debugger%20Wire%20Harness.step), for further customization.
 
-Once the board is out of the mouse case, locate the pins on the underside of the mouse board. Highlighted in red in the image below.
+Once the board is out of the mouse case, remove the scroll wheel, and locate the pins on the underside of the mouse board. Highlighted in red in the image below.
 
 <img src="pins.png" alt="SWDIO pins" style="vertical-align: middle; padding: 10px; width: 300px">
 
@@ -17,7 +17,7 @@ The pin names all appear below the actual pin pads which are labeled with Test P
 | SWDIO    | TP2            |
 | SWCLC    | TP3            |
 
-It is recommended to gently scuff the pin pads as they tend to be covered with mask material which prevents making a proper electrical contact.
+It is recommended to gently scuff the pin pads as they tend to be covered with mask material which prevents electrical contact.
 
 Insert four male Dupont jumper wires into their positions in the harness from the flat side of the harness. Ensure the pins poke out to the other side of the harness block. Insert the harness alignment block into the PCB scroll wheel cutout, ensuring that the pins align with and press against the contact pads on the board. If the pins don't quite align, it is easy to bend the wire pins a bit and try again.
 

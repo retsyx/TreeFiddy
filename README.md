@@ -2,20 +2,27 @@
 
 Replacement Bluetooth LE firmware for the **Logitech M240 Silent** mouse:
 
-> **Erasing the mouse destroys the Logitech firmware for good.** The chip is read-protected, so the
-> original firmware cannot be backed up or restored.
+> **Erasing the mouse destroys the Logitech firmware for good.** The chip is read-protected, so the original firmware cannot be backed up or restored.
 
 ## What you need
 
-- A Logitech M240 Silent, opened and set up for programming as described in [harness/README.md](harness/README.md).
-- A Raspberry Pi with a 40-pin header (tested: Pi 5, Debian trixie), reachable over SSH, passwordless sudo.
-- An SN74AXC4T774 level shifter (dual supply, per-bit direction).
+This project uses a Raspberry Pi and a Texas Instruments SN74AXC4T774 level shifter to flash the firmware onto the M240 mouse. Alternatively, dedicated USB debugger modules like the Segger J-Link, Tigard Protocol Tool, Black Magic Probe or NXP MCU-Link and MCU-Link Pro may be used to flash the mouse. Using a USB debugger removes the need for the Raspberry Pi because the debugger can be controlled directly from any machine with a USB port. However, the Tree Fiddy erase and flash scripts do not support the use of USB debuggers and need to be modified to do so. PRs to add support for USB debuggers are welcome. The rest of this document assumes the use of a Raspberry Pi, and a Ti SN74AXC4T774 level shifter.
+
+- A Logitech M240 Silent Bluetooth Mouse.
+- A Raspberry Pi with a 40-pin header, ideally with passwordless sudo, or you will need to reset and flash the mouse as root.
+- An SN74AXC4T774 level shifter (dual supply, per-bit direction). A convenient breakout board for the chip is [available on DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74AXC4T774EVM/10313733?s=N4IgTCBcDaIMoDkDsAWAggDQMIoCpNRAF0BfIA). Or a USB debugger as noted above.
 - A Mac or Linux PC with the **nRF Connect SDK v3.4.1** and its toolchain
-  (`nrfutil sdk-manager install v3.4.1`; the scripts locate it through `nrfutil`). Another version: set `NCS_VERSION`.
+  (`nrfutil sdk-manager install v3.4.1`. To use another version: set `NCS_VERSION`. Windows WSL may work as well.
 
 All scripts talk to the Pi as `pi@raspberrypi.local`; for another user or host set `export M240_PI=user@host`.
 
-## 1. Wire the debug port
+## Setup the mouse for programming
+
+Open the mouse and set up the board for programming as described in [harness/README.md](harness/README.md).
+
+## Wire the debug port
+
+Wire the Raspberry Pi to the Mouse through the Ti SN74AXC4T774. DO NOT CONNECT any Pi pin directly to the mouse!
 
 | Raspberry Pi (BCM / header pin) | SN74AXC4T774 | Mouse |
 |---|---|---|
@@ -25,36 +32,43 @@ All scripts talk to the Pi as `pi@raspberrypi.local`; for another user or host s
 | GPIO25 / 22 | DIR of the SWDIO channel | |
 | 3V3 / 17 | VCCA | |
 | | VCCB | VCC_MCU pad (~2.0 V) |
-| GND / 20 | GND and OE | GND pad |
+| GND / 20 | GND | GND pad |
 
-The SWCLK/SWDIO test pads are grouped with the VCC_MCU pad. OE must be tied to GND. Details: `info.md` §7.
+Use a [good Raspberry Pi pinout reference](https://pinout.xyz) to find the right GPIO pins. Always note the orientation of the Pi as you connect the pins!
 
-## 2. Prepare the Pi
+Below is an image of a Raspberry Pi wired to the mouse board using the Ti SN74AXC4T774 level shifter breakout board.
+
+<img src="harness/wiring.png" alt="Wiring example" style="vertical-align: middle; padding: 10px; width: 600px">
+
+## Prepare the Pi
 
 ```
 scripts/setup-pi.sh
 ```
 
 Copies the SWD helpers to `~/m240` on the Pi, installs OpenOCD if needed and checks the link
-(`SWD DPIDR 0x2ba01477`). A new mouse reports `LOCKED` — expected until step 3.
+(`SWD DPIDR 0x2ba01477`). A new mouse reports `LOCKED` — expected until the mouse is flashed for the first time.
 
-## 3. Erase the mouse
-
-```
-scripts/erase.sh          # asks you to type ERASE;  -y skips the prompt
-```
-
-Mass-erases the nRF52820 and unlocks its debug port. Flash right away: a blank chip locks itself again
-at its next power-on (step 5 then unlocks it automatically).
-
-## 4. Build
+## Build the firmware
 
 ```
 scripts/build.sh          # --release: no debug logging (smaller, ~20 µA less idle current)
                           # -- -DCONFIG_...=...: one-off setting overrides
 ```
 
-## 5. Flash
+## Power the mouse
+
+Place an AA battery into the mouse's battery wires to power the mouse.
+
+## Erase the mouse
+
+```
+scripts/erase.sh          # asks you to type ERASE;  -y skips the prompt
+```
+
+Mass-erases the nRF52820 and unlocks its debug port. Flash right away: a blank chip locks itself again at its next power-on. Once flashed, the chip will remain unlocked. If the chip resets or reboots before flashing it, erase it again to unlock it again.
+
+## Flash
 
 ```
 scripts/flash.sh          # --detach: release the debugger afterwards;  optional: file.hex
@@ -63,14 +77,11 @@ scripts/flash.sh          # --detach: release the debugger afterwards;  optional
 While the debugger holds the SWD port the chip draws ~1.8 mA instead of ~60 µA: use `--detach`
 (or `scripts/detach.sh`) before relying on the battery, or remove the wires.
 
-## 6. Pair
+## Pair
 
-With no pairing stored the mouse is discoverable as **Tree Fiddy** — pair it in the computer's
-Bluetooth settings. To move to another computer, hold the bottom button for 3 s: the old pairing is
-forgotten and the mouse becomes discoverable.
+With no pairing stored the mouse is discoverable as **Tree Fiddy** — pair it in the computer's Bluetooth settings. To move to another computer, hold the bottom button for 3 s: the old pairing is forgotten and the mouse becomes discoverable.
 
-LED: fast blink = pairing mode, slow blink = reconnecting, 2 s on = connected, 5 quick flashes =
-low battery. The mouse sleeps after 15 min without use; a click, movement or the wheel wakes it.
+LED: fast blink = pairing mode, slow blink = reconnecting, 2 s on = connected, 5 quick flashes = low battery. The mouse sleeps after 15 min without use; a click, movement or the wheel wakes it.
 
 ## Helper scripts
 
