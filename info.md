@@ -29,7 +29,7 @@ the nRF internal pull-up (no external pull-up fitted).
 | P0.05 | ? | unknown | floating (no measurable external pull) |
 | P0.06 | ? | unknown | floating |
 | P0.07 | **LED drive** (pulse input of the LED driver IC) | confirmed [probe+firmware] | must carry a continuous pulse train while P0.18 is high (static level → single ~60 ms flash). Also an open-drain-ish output of the driver IC: after an enable edge it pulls the line low for ~59 ms (sinks 0.15–2 mA) — the source of the earlier "sometimes driven" readings. Firmware: 25 kHz / 50 % from TIMER1+PPI+GPIOTE |
-| P0.08 | **Scroll wheel encoder A** | confirmed [probe] | mechanical quadrature; external pull-up present (floats high immediately) |
+| P0.08 | **Scroll wheel encoder A** | confirmed [probe] | mechanical quadrature, common to GND; no external pull-up (§9.3) |
 | P0.14 | ? | unknown | floating |
 | P0.15 | ? | unknown | floating |
 | P0.16 | **Left button** | confirmed [probe] | active-low, internal pull-up needed |
@@ -37,7 +37,7 @@ the nRF internal pull-up (no external pull-up fitted).
 | P0.18 | **LED enable** (active high) | confirmed [probe+firmware] | external pull-down ~10–30 kΩ keeps the LED driver off by default (with the 13 k pull-up the pin sits in the input hysteresis band and "remembers" the last driven level). LED on = P0.18 high + pulses on P0.07 |
 | P0.20 | **Sensor NCS** (chip select) | confirmed [probe] | active-low |
 | P0.28 | ? | unknown | floating |
-| P0.29 | **Scroll wheel encoder B** | confirmed [probe] | external pull-up present |
+| P0.29 | **Scroll wheel encoder B** | confirmed [probe] | no external pull-up (§9.3) |
 | P0.30 | **Right button** | confirmed [probe] | active-low, internal pull-up needed |
 
 Other board facts: VDD = **2.0 V** from one AA cell via a boost converter [given]; **32 MHz crystal
@@ -410,12 +410,13 @@ read/write the GPIO peripheral at `0x50000000` directly; `P0.IN` = `0x50000510`,
    plus a "precharge then float" drift test:
    - P0.07 / P0.17: same level under both pulls → actively driven by another device.
    - P0.18: low under pull-up but follows when driven → resistive pull-down / transistor base.
-   - P0.08 / P0.29: float high immediately → external pull-ups (these turned out to be the wheel).
+   - P0.08 / P0.29: float high immediately → first taken for external pull-ups; they are the wheel
+     encoder, which has none (item 3).
    - P0.04: floats high in ~0.5 s → weak external pull-up (battery sense?).
    - everything else: follows the internal pull (floating or high-impedance load).
-2. **Interactive mapping** — a logger (`tools/gpiolog.py`) recorded every `P0.IN` change with
+2. **Interactive mapping** — a logger (`research/gpiolog.py`) recorded every `P0.IN` change with
    timestamps while the operator pressed each control 3× in marked time windows
-   (`tools/mark.sh`, `tools/analyze.py`):
+   (`research/mark.sh`, `research/analyze.py`):
 
    | Action | Pin(s) that toggled | Notes |
    |---|---|---|
@@ -502,7 +503,7 @@ presumably a small boost/charge-pump driver. **Control, found by experiment:**
 - **P0.07 = drive input**: while P0.18 is high, P0.07 must keep toggling. A continuous pulse
   train from 100 Hz to 50 kHz keeps the LED lit with no visible flicker; a static level gives
   only a single ~60 ms flash. Brightness depends on the waveform — measured by eye with an A/B
-  mode built into the firmware (A lit 3 s, 1 s gap, B lit 3 s, 6 s gap; order swapped to cancel
+  mode that was temporarily built into the firmware (A lit 3 s, 1 s gap, B lit 3 s, 6 s gap; order swapped to cancel
   dark-adaptation bias):
 
   | First | Second | Brighter |
@@ -536,16 +537,32 @@ flashes at connect; silent after a deep-sleep wake. All timings in `mouse.conf`.
 
 ## 12. Tooling (this repo)
 
-**Pi side** (copied to `~/m240` on the Pi; sources in `tools/`):
+**Pi side** (`tools/`, copied to `~/m240` on the Pi by `scripts/setup-pi.sh`):
 
 | File | Purpose |
 |---|---|
 | `m240.cfg` | OpenOCD config: linuxgpiod bit-bang + stock `target/nordic/nrf52.cfg` (gives the `nrf5` flash + UICR banks) |
 | `m240_procs.tcl` | `m240_unlock` (ERASEALL only if locked, never holding reset), `m240_uicr_approtect_off`, `m240_flash <hex>` |
+| `ocd_common.sh` | sourced by the scripts below: stop the RTT logger and OpenOCD, take the SWD lines |
 | `flash.sh <hex>` | stop server → unlock/flash/verify/UICR/reset → restart server (~10–20 s for small images) |
+| `erase.sh`, `swd_check.sh` | mass-erase + unlock; check the link (DPIDR, lock state, chip ID) |
 | `ocd_server.sh` | persistent OpenOCD (TCL 6666, telnet 4444, GDB 3333, localhost only), log in `/tmp/openocd.log` |
 | `ocd.py` | minimal OpenOCD TCL-RPC client (`rd`, `rdn`, `wr`, `wrn`, `cmd`) |
 | `pins.py` | drive / release / read GPIOs directly over SWD |
+| `swd_release.sh`, `swd_attach.sh` | detach the debugger completely for power measurements / reconnect it |
+| `stats.py` | read the firmware's activity counters (`m240_stats`, debug builds) over SWD and print per-interval rates |
+| `rtt_start.py`, `rttlog.py` | attach OpenOCD's RTT reader to the firmware, stream it into `~/m240/rtt.log` |
+| `evread.py` | read the Linux input events of the paired mouse on the Pi (`/dev/input/eventN`) |
+
+**Mac side:** step scripts in `scripts/` (`setup-pi.sh`, `erase.sh`, `build.sh`, `flash.sh`, `log.sh`,
+`detach.sh`, `build-tools.sh`, `config.sh`, `update.sh` — see `README.md`); `tools/ncs-env.sh` finds the
+NCS toolchain; `tools/fw.sh` = build + flash.
+
+**Research** (`research/`): the investigation behind §0–§11. The scripts import `ocd.py` (and
+`probe_host.py`), so copy them to `~/m240` on the Pi to run one again.
+
+| File | Purpose |
+|---|---|
 | `probe_pins.py`, `probe2.py`, `probe_lfxo.py` | first survey of the bare chip: GPIO classification by pull-up/pull-down response (+ FICR/UICR), floating-pin leakage drift, crystal presence (LFXO/HFXO), regulator status |
 | `gpiolog.py`, `mark.sh`, `analyze.py` | GPIO change logger + operator time-window markers + correlation |
 | `probe_host.py` | host side of the probe-firmware mailbox, incl. waveform-engine builder |
@@ -553,17 +570,9 @@ flashes at connect; silent after a deep-sleep wake. All timings in `mouse.conf`.
 | `sdump.py`, `motionlog.py`, `squal.py` | sensor register dump, motion accumulator, surface-quality logger |
 | `ledcycle.py`, `blink.py`, `keeper.py`, `ledgroup.py`, `ledpairs.py`, `ledlast.py` | LED hunting, pin characterisation |
 | `comp_sweep.py`, `wheelpwr.py`, `motpin.py` | COMP voltage sweep on AIN0–3, wheel pull-up source test, MOTION-pin correlation |
-| `swd_release.sh`, `swd_attach.sh` | detach the debugger completely for power measurements / reconnect it |
-| `stats.py` | read the firmware's activity counters (`m240_stats`) over SWD and print per-interval rates |
-| `ledab.py` | set the firmware's LED A/B brightness-test waveforms over SWD (`CONFIG_M240_LED_AB_TEST=y`) |
 | `vddtest.py`, `p18p07.py`, `p18pulse.py`, `p18reset.py`, `p18blink.py`, `p07arm.py`, `p07sink.py`, `p07load.py`, `p07scope.py`, `i2cscan.py`, `ledpwm.py`, `ledpwm2.py`, `ledphases.py`, `ledarm.py`, `ledtry*.py` | LED-driver investigation: VDD-vs-pin test, P0.18→P0.07 one-shot timing/arming/sink strength/load, P0.18 blink loop, 1 µs scope via the probe waveform engine, I²C scan, PWM sweeps and side-by-side brightness phases |
-| `rtt_start.py`, `rttlog.py` | attach OpenOCD's RTT reader to the firmware, stream it into `~/m240/rtt.log` |
-| `evread.py` | read the Linux input events of the paired mouse on the Pi (`/dev/input/eventN`) |
 
-**Mac side:** step scripts in `scripts/` (`setup-pi.sh`, `erase.sh`, `build.sh`, `flash.sh`, `log.sh`,
-`detach.sh` — see `README.md`); `tools/ncs-env.sh` finds the NCS toolchain; `tools/fw.sh` = build + flash.
-
-**Firmware images** (`firmware/`):
+Bare-metal images (`research/`):
 
 - `keepalive/` — 284-byte bare-metal image: disables APPROTECT, then `WFE` forever.
 - `probe/` — bare-metal probe agent. Mailbox at `0x20004000` (`magic`=`0xB0B0CAFE`, `cmd`,
@@ -593,7 +602,9 @@ interrupt uses the low-power GPIO SENSE/PORT mechanism instead of GPIOTE channel
 - Advertises as **"Tree Fiddy"** from the chip's factory random-static address
   (FICR DEVICEADDR, §5). LE Secure Connections, Just Works, bond stored in flash (NVS, last 8 KB).
 - One host. No bond → pairing mode automatically. **Hold the bottom button 3 s** → forget the host
-  and become discoverable (180 s). Outside pairing mode, new pairing attempts are rejected.
+  and become discoverable (180 s); on a sleeping mouse the press that wakes it counts (the hold is
+  timed from boot, less the second MCUboot waits, §14). Outside pairing mode, new pairing attempts
+  are rejected.
 - Reconnect: fast (20–30 ms) then slow (100–150 ms) advertising for 60 s; links that never encrypt
   are dropped. Observed: wake-from-sleep → reconnected in **75 ms**, encrypted at 240 ms (BlueZ).
 - Deep sleep (System OFF) after 15 min idle while connected or when advertising times out; any
@@ -661,8 +672,8 @@ measuring, run `~/m240/swd_release.sh` on the Pi (clears CDBGPWRUPREQ/CSYSPWRUPR
 parks the level shifter mouse-side high-Z); no power cycle needed. `swd_attach.sh` (or `fw.sh`)
 reconnects.
 
-**Resource use:** debug build (standalone) 191 KB flash, 31.2 KB RAM (95 %); release build (no
-logging, LTO) 150 KB of the 152 KB MCUboot slot (5.7 KB free), 27.8 KB RAM (85 %). Without LTO the
+**Resource use:** debug build (standalone) 191 KB flash, 31.1 KB RAM (95 %); release build (no
+logging, LTO) 150 KB of the 152 KB MCUboot slot (5.9 KB free), 27.7 KB RAM (84 %). Without LTO the
 release image is ~160 KB and would not fit the slot.
 
 **Verified on hardware:** buttons, wheel (every notch, both directions), motion, axis directions
@@ -672,7 +683,7 @@ status LED (reconnect blink + connected glow after power-on, seen by the operato
 seen: BlueZ 5.82 (15 ms / latency 30) and macOS (7.5 ms / latency 44 / 2 s timeout).
 
 **Not yet done / open:** wake-on-motion not explicitly tested (same SENSE
-mechanism as the buttons); no current measurement yet (no ammeter in the loop); default
+mechanism as the buttons); default
 sensitivity is the sensor's power-on resolution (~750 CPI; `CONFIG_M240_SENSITIVITY_PERCENT=133`
 ≈ the original 1000 DPI).
 
@@ -695,7 +706,7 @@ updater; flashing a release build restores them. Bonds survive both (same storag
 **MCUboot** runs at every reset and starts the updater instead of slot0 when (a) the mouse firmware
 set the retained boot-mode byte (GPREGRET1, `zephyr,boot-mode`), (b) the bottom button (P0.01) is held
 ≥1 s at power-on — MCUboot honours the pin only when RESETREAS is 0, i.e. battery insertion, not a wake
-from System OFF, or (c) slot0 has no valid image. It hash-checks each image once and records that in
+from System OFF (it still waits up to ~1 s on every boot while the button is down), or (c) slot0 has no valid image. It hash-checks each image once and records that in
 the slot trailer (`MCUBOOT_VALIDATE_PRIMARY_SLOT_ONCE`, set by `sysbuild/mcuboot_hooks` because Kconfig
 offers it only for single-slot mode): checking the 148 KB image takes ~340 ms on this chip (no flash
 cache), reset-to-firmware is now ~4 ms. Before jumping, the hook write-protects MCUboot and the updater

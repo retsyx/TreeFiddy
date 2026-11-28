@@ -124,7 +124,7 @@ On another computer, use `treefiddy-config` with the same options. The mouse sav
 |---|---|
 | `scripts/log.sh [lines]` | follow the debug log (debug builds) |
 | `scripts/detach.sh` | release the debugger without unplugging it |
-| `scripts/build-tools.sh` | build `treefiddy-config`, the Bluetooth tool, for all platforms (needs Go) |
+| `scripts/build-tools.sh` | build `treefiddy-config`, the Bluetooth tool, for all platforms, or only the named binaries (needs Go) |
 | `scripts/config.sh` | run `treefiddy-config` (`-list`, `-get`, `-set`, `-info`, `-h`), building it when needed |
 | `scripts/update.sh` | update the paired mouse over Bluetooth with the last release build (`-recover`, or a `.bin`) |
 | `tools/fw.sh` | build + flash in one step (same options as `build.sh`) |
@@ -144,7 +144,7 @@ Edit, then rebuild and flash. Defaults shown. Options with a setting name are on
 | `M240_SWAP_BUTTONS` | n | swap left/right for left-handed use (setting `swap_buttons`) |
 | `M240_DEBOUNCE_MS` | 8 | button debounce time |
 | `M240_PAIR_HOLD_MS` | 3000 | pairing-button hold time to enter pairing mode |
-| `M240_DEEP_SLEEP` | y | enter deep sleep when idle |
+| `M240_DEEP_SLEEP` | y | enter deep sleep when idle (n = stay awake and keep advertising) |
 | `M240_IDLE_SLEEP_S` | 900 | idle time (connected) before deep sleep |
 | `M240_ADV_FAST_S` | 15 | fast-reconnect advertising phase |
 | `M240_ADV_RECONNECT_S` | 60 | how long to look for the paired computer before sleeping |
@@ -159,7 +159,7 @@ Edit, then rebuild and flash. Defaults shown. Options with a setting name are on
 | `M240_LED_PAIRING_ON_MS`, `_OFF_MS` | 150, 150 | pairing-mode blink |
 | `M240_LED_RECONNECT_ON_MS`, `_OFF_MS` | 100, 900 | reconnecting blink |
 | `M240_LED_CONNECTED_MS` | 2000 | solid light after connecting (0 = none) |
-| `M240_LED_LOWBAT_FLASHES`, `_ON_MS`, `_OFF_MS` | 5, 100, 150 | low-battery flashes at connect |
+| `M240_LED_LOWBAT_FLASHES`, `_ON_MS`, `_OFF_MS` | 5, 100, 150 | low-battery flashes at connect (0 flashes = none) |
 | `M240_BATTERY_PERIOD_S` | 600 | battery measurement interval |
 | `M240_LOW_BATTERY_PCT` | 10 | low-battery threshold |
 | `BT_DEVICE_NAME` | "Tree Fiddy" | Bluetooth name |
@@ -167,14 +167,13 @@ Edit, then rebuild and flash. Defaults shown. Options with a setting name are on
 | `BT_DIS_PNP_VID_SRC`, `_VID`, `_PID`, `_VER` | 2, 0x1915, 0x0240, 0x0100 | PnP ID reported to the host |
 | `BT_PERIPHERAL_PREF_MIN_INT`, `_MAX_INT` | 6, 12 | preferred connection interval (×1.25 ms) |
 | `BT_PERIPHERAL_PREF_LATENCY`, `_TIMEOUT` | 30, 400 | preferred latency (events) and timeout (×10 ms) |
-| `M240_DEBUG_LOG` | y | debug log over SEGGER RTT (`build.sh --release` = n) |
+| `M240_DEBUG_LOG` | y | debug log over SEGGER RTT and activity counters (`build.sh --release` = n) |
 | `M240_WHEEL_DEBUG`, `M240_SENSOR_DEBUG` | n | extra wheel / sensor logging |
-| `M240_LED_AB_TEST` | n | LED brightness comparison mode (`tools/ledab.py`) |
 
 ## More
 
 `info.md` holds the reverse-engineering notes: pin map, sensor protocol, LED driver, power
-measurements and the investigation tools in `tools/`.
+measurements and the investigation tools in `research/`.
 
 # License
 

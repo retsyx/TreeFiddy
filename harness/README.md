@@ -15,7 +15,7 @@ The pin names all appear below the actual pin pads which are labeled with Test P
 | GND      | TP4            |
 | VCC_MCU  | TP1            |
 | SWDIO    | TP2            |
-| SWCLC    | TP3            |
+| SWCLK    | TP3            |
 
 It is recommended to gently scuff the pin pads as they tend to be covered with mask material which prevents electrical contact.
 
