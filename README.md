@@ -43,7 +43,7 @@ Run the scripts in the rest of this document from there, and skip "Build the fir
 
 ## Setup the mouse for programming
 
-Open the mouse and set up the board for programming as described in [harness/README.md](harness/README.md). Open the shell by removing the screw in the battery compartment. Remove the mouse board from the case by removing the three screws retaining it in place.
+Open the mouse and set up the board for programming as described in [harness/README.md](harness/README.md). Open the shell by removing the screw in the battery compartment, under the label. Remove the mouse board from the case by removing the three screws retaining it in place.
 
 ## Wire the debug port
 
@@ -63,7 +63,7 @@ Use a [good Raspberry Pi pinout reference](https://pinout.xyz) to find the right
 
 Below is an image of a Raspberry Pi wired to the mouse board using the Ti SN74AXC4T774 level shifter breakout board.
 
-<img src="harness/wiring.png" alt="Wiring example" style="vertical-align: middle; padding: 10px; width: 600px">
+<div align="center"><img src="harness/wiring.png" alt="Wiring example" style="vertical-align: middle; padding: 10px; width: 600px"></div>
 
 ## Prepare the Pi
 

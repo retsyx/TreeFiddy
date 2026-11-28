@@ -23,4 +23,4 @@ Insert four male Dupont jumper wires into their positions in the harness from th
 
 The final result should look like this:
 
-<img src="harness.png" alt="Wired Harness" style="vertical-align: middle; padding: 10px; width: 300px">
+<div align="center"><img src="harness.png" alt="Wired Harness" style="vertical-align: middle; padding: 10px; width: 300px"></div>
