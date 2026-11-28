@@ -2,7 +2,7 @@
 
 Replacement Bluetooth LE firmware for the **Logitech M240 Silent** mouse. Once installed, the firmware supports OTA updates and mouse functionality configuration, including inverting X axis, Y axis, and scroll wheel direction.
 
-<center><img src="treefiddy.png" alt="Tree Fiddy, the mouse king" style="vertical-align: middle; padding: 10px; width: 400px"></center>
+<div align="center"><img src="treefiddy.png" alt="Tree Fiddy, the mouse king" style="vertical-align: middle; padding: 10px; width: 400px"></div>
 
 
 > **Erasing the mouse destroys the Logitech firmware for good.** The chip is read-protected, so the original firmware cannot be backed up or restored.
