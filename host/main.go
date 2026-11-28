@@ -1,11 +1,12 @@
-// treefiddy-update updates the firmware of a Tree Fiddy mouse (Logitech M240) over Bluetooth.
+// treefiddy-config configures a Tree Fiddy mouse (Logitech M240) over Bluetooth: its settings, its
+// firmware version and its firmware.
 //
-// Normal update: the mouse is paired with this computer and connected. The tool reads the mouse's
-// version through its update service, tells it to restart into the updater (a separate image that
-// MCUboot starts), uploads the new image to the updater over SMP and restarts the mouse, which keeps
-// its pairing. Recovery (-recover): the mouse is already in update mode (bottom button held while
-// the battery goes in, or no working firmware), so the tool talks to the updater directly.
-// Settings (-config): lists and changes the mouse's runtime settings through its settings service.
+// Settings (-list, -get, -set) go through the settings service of the paired, connected mouse, the
+// version (-info) through its update service (release builds). Update (-update): the tool tells the
+// mouse to restart into the updater (a separate image that MCUboot starts), uploads the new image to
+// the updater over SMP and restarts the mouse, which keeps its pairing. Recovery (-recover): the
+// mouse is already in update mode (bottom button held while the battery goes in, or no working
+// firmware), so the tool talks to the updater directly.
 package main
 
 import (
@@ -18,21 +19,17 @@ import (
 	"tinygo.org/x/bluetooth"
 )
 
-const usageText = `Usage: treefiddy-update [options] firmware.bin
-       treefiddy-update -info
-       treefiddy-update -config [name=value ...] [defaults]
+const usageText = `Usage: treefiddy-config -list | -get [name ...] | -set name=value ... | -info
+       treefiddy-config -update firmware.bin | -recover firmware.bin
 
-Updates a Tree Fiddy mouse over Bluetooth. firmware.bin comes from scripts/build.sh --release
-(firmware/m240/build/treefiddy-<version>.bin). The mouse must be paired with this computer and
-connected (click or move it first). It keeps working until the upload starts, then restarts with
-the new firmware; the pairing is kept.
-
--config lists the mouse's settings. name=value arguments change settings first (for example
-invert_x=on sensitivity=133); "defaults" restores the firmware's defaults. The mouse saves changes
-at once and keeps them across restarts and firmware updates.
+Configures a Tree Fiddy mouse over Bluetooth. The mouse must be paired with this computer and
+connected (click or move it first). Changed settings are saved on the mouse at once and kept across
+restarts and firmware updates. firmware.bin comes from scripts/build.sh --release
+(firmware/m240/build/treefiddy-<version>.bin); the mouse keeps working until the upload starts,
+then restarts with the new firmware and keeps its pairing.
 
 If the mouse has no working firmware: hold its bottom button while inserting the battery (keep
-holding for 1 s; the LED double-blinks), then run with -recover.
+holding for 1 s; the LED double-blinks), then use -recover.
 
 Options:
 `
@@ -42,30 +39,50 @@ func fail(format string, args ...any) {
 	os.Exit(1)
 }
 
+func usageError(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "error: "+format+"\n\n", args...)
+	flag.Usage()
+	os.Exit(2)
+}
+
 func main() {
-	info := flag.Bool("info", false, "show the mouse's firmware version and exit")
-	recoverMode := flag.Bool("recover", false, "the mouse is already in update mode: upload to its updater directly")
-	id := flag.String("id", "", "updater ID (XXXX in \"Tree Fiddy Update XXXX\") when several mice are in update mode")
+	list := flag.Bool("list", false, "show the settings with their values, defaults, ranges and descriptions")
+	get := flag.Bool("get", false, "print the named settings, or all of them, as name=value lines")
+	set := flag.Bool("set", false, "change settings given as name=value; \"defaults\" restores the firmware's defaults")
+	info := flag.Bool("info", false, "show the firmware version")
+	update := flag.Bool("update", false, "install firmware.bin on the paired mouse")
+	recoverMode := flag.Bool("recover", false, "install firmware.bin on a mouse that is already in update mode")
+	id := flag.String("id", "", "with -recover: updater ID (XXXX in \"Tree Fiddy Update XXXX\") when several mice are in update mode")
 	address := flag.String("address", "", "Bluetooth address of the paired mouse, if it is not found automatically (Linux, Windows)")
-	force := flag.Bool("force", false, "upload an image that is not built for the mouse firmware slot")
-	config := flag.Bool("config", false, "show the mouse's settings; name=value arguments or \"defaults\" change them first")
+	force := flag.Bool("force", false, "with -update or -recover: install an image that is not built for the mouse firmware slot")
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, usageText)
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	if *config && (*info || *recoverMode) {
-		fail("-config cannot be combined with -info or -recover")
+
+	modes := 0
+	for _, m := range []bool{*list, *get, *set, *info, *update, *recoverMode} {
+		if m {
+			modes++
+		}
+	}
+	args := flag.Args()
+	switch {
+	case modes != 1:
+		usageError("use one of -list, -get, -set, -info, -update, -recover")
+	case (*list || *info) && len(args) > 0:
+		usageError("unexpected arguments: %v", args)
+	case *set && len(args) == 0:
+		usageError("-set needs name=value arguments or defaults")
+	case (*update || *recoverMode) && len(args) != 1:
+		usageError("expected one firmware file")
 	}
 
 	var img *firmwareImage
-	if !*info && !*config {
-		if flag.NArg() != 1 {
-			flag.Usage()
-			os.Exit(2)
-		}
+	if *update || *recoverMode {
 		var err error
-		if img, err = loadImage(flag.Arg(0), *force); err != nil {
+		if img, err = loadImage(args[0], *force); err != nil {
 			fail("%v", err)
 		}
 		fmt.Printf("Firmware file: version %s, %d bytes\n", img.version, len(img.data))
@@ -76,48 +93,74 @@ func main() {
 		fail("Bluetooth: %v", err)
 	}
 
-	if *config {
-		dev, err := findPairedMouse(adapter, *address, configServiceUUID)
-		if err != nil {
-			if old, err := findPairedMouse(adapter, *address, updateServiceUUID); err == nil {
-				releasePairedMouse(old)
-				fail("the mouse's firmware has no settings service: update it first")
-			}
-			fail("%v\nIs the mouse paired with this computer and awake (click it)?", err)
+	switch {
+	case *list || *get || *set:
+		dev := pairedMouse(adapter, *address, configServiceUUID)
+		var err error
+		switch {
+		case *list:
+			err = listSettings(dev)
+		case *get:
+			err = getSettings(dev, args)
+		default:
+			err = setSettings(dev, args)
 		}
-		err = configure(dev, flag.Args())
 		releasePairedMouse(dev)
 		if err != nil {
 			fail("%v", err)
 		}
-		return
+	case *info:
+		dev := pairedMouse(adapter, *address, updateServiceUUID)
+		mi, err := readMouseInfo(dev)
+		releasePairedMouse(dev)
+		if err != nil {
+			fail("%v", err)
+		}
+		fmt.Printf("Mouse: Tree Fiddy %s (updater ID %04X)\n", mi.version, mi.updaterID)
+	default:
+		updateFirmware(adapter, img, *recoverMode, *id, *address)
 	}
+}
 
+// pairedMouse finds the paired, connected mouse by one of its services, or exits with the reason.
+func pairedMouse(a *bluetooth.Adapter, address string, service bluetooth.UUID) bluetooth.Device {
+	dev, err := findPairedMouse(a, address, service)
+	if err == nil {
+		return dev
+	}
+	// A mouse with only the other service tells why this one is missing
+	other, why := updateServiceUUID, "its firmware has no settings service yet: update it first (-update)"
+	if service == updateServiceUUID {
+		other, why = configServiceUUID, "it runs a debug build, which has no update service (flash a release build over SWD)"
+	}
+	if d, err := findPairedMouse(a, address, other); err == nil {
+		releasePairedMouse(d)
+		fail("the mouse is connected, but %s", why)
+	}
+	fail("%v\nIs the mouse paired with this computer and awake (click it)? A mouse in update mode needs -recover.", err)
+	return bluetooth.Device{}
+}
+
+// updateFirmware installs img on the paired mouse or, with recoverMode, on a mouse in update mode.
+func updateFirmware(adapter *bluetooth.Adapter, img *firmwareImage, recoverMode bool, id, address string) {
 	// 1. Find the updater's name: from the running mouse, or (recovery) from -id / any updater
 	name := ""
-	if *recoverMode {
-		if *id != "" {
-			n, err := strconv.ParseUint(*id, 16, 16)
+	if recoverMode {
+		if id != "" {
+			n, err := strconv.ParseUint(id, 16, 16)
 			if err != nil {
 				fail("-id: expected 4 hex digits")
 			}
 			name = updaterName(uint16(n))
 		}
 	} else {
-		dev, err := findPairedMouse(adapter, *address, updateServiceUUID)
-		if err != nil {
-			fail("%v\nIs the mouse paired with this computer and awake (click it)? A mouse in update mode needs -recover.", err)
-		}
+		dev := pairedMouse(adapter, address, updateServiceUUID)
 		mi, err := readMouseInfo(dev)
 		if err != nil {
 			releasePairedMouse(dev)
 			fail("%v", err)
 		}
 		fmt.Printf("Mouse: Tree Fiddy %s (updater ID %04X)\n", mi.version, mi.updaterID)
-		if *info {
-			releasePairedMouse(dev)
-			return
-		}
 		name = updaterName(mi.updaterID)
 		fmt.Println("Restarting the mouse into its updater...")
 		if _, err := mi.control.Write([]byte{cmdEnterUpdater}); err != nil {
@@ -125,9 +168,6 @@ func main() {
 			fail("sending the update command: %v", err)
 		}
 		releasePairedMouse(dev)
-	}
-	if *info {
-		fail("-info cannot be combined with -recover")
 	}
 
 	// 2. Connect to the updater and upload. A lost connection is retried: the updater resumes an
@@ -171,9 +211,9 @@ func main() {
 	}
 
 	// 3. Wait for the mouse to come back (paired computers reconnect on their own)
-	if !*recoverMode {
+	if !recoverMode {
 		for t := time.Now(); time.Since(t) < 30*time.Second; time.Sleep(2 * time.Second) {
-			dev, err := findPairedMouse(adapter, *address, updateServiceUUID)
+			dev, err := findPairedMouse(adapter, address, updateServiceUUID)
 			if err != nil {
 				continue
 			}

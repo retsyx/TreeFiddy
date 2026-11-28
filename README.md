@@ -1,6 +1,6 @@
 # Tree Fiddy
 
-Replacement Bluetooth LE firmware for the **Logitech M240 Silent** mouse:
+Replacement Bluetooth LE firmware for the **Logitech M240 Silent** mouse. Once installed, the firmware supports OTA updates and mouse functionality configuration, including inverting X axis, Y axis, and scroll wheel direction.
 
 > **Erasing the mouse destroys the Logitech firmware for good.** The chip is read-protected, so the original firmware cannot be backed up or restored.
 
@@ -13,7 +13,7 @@ This project uses a Raspberry Pi and a Texas Instruments SN74AXC4T774 level shif
 - An SN74AXC4T774 level shifter (dual supply, per-bit direction). A convenient breakout board for the chip is [available on DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74AXC4T774EVM/10313733?s=N4IgTCBcDaIMoDkDsAWAggDQMIoCpNRAF0BfIA). Or a USB debugger as noted above.
 - A Mac or Linux PC with the **nRF Connect SDK v3.4.1** and its toolchain
   (`nrfutil sdk-manager install v3.4.1`. To use another version: set `NCS_VERSION`. Windows WSL may work as well.
-- To build the Bluetooth update tool: **Go 1.25** or later (the macOS version only builds on a Mac).
+- To build the Bluetooth tool (`treefiddy-config`): **Go 1.25** or later (the macOS version only builds on a Mac).
 
 All scripts talk to the Pi as `pi@raspberrypi.local`; for another user or host set `export M240_PI=user@host`.
 
@@ -94,14 +94,15 @@ LED: fast blink = pairing mode, slow blink = reconnecting, 2 s on = connected, 5
 No wires needed once a release build is on the mouse. With the mouse paired and awake:
 
 ```
-scripts/build-tools.sh    # once: the update tool for macOS, Linux and Windows, in host/build/
-scripts/update.sh         # update the mouse with the last release build;  -info: show its version
+scripts/build-tools.sh    # once: treefiddy-config, the Bluetooth tool, for macOS, Linux and Windows, in host/build/
+scripts/update.sh         # update the mouse with the last release build
+scripts/config.sh -info   # show the mouse's firmware version
 ```
 
-On another computer, run the matching tool from `host/build/` (a single file, nothing to install) with the `.bin`: `treefiddy-update treefiddy-0.2.0.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
+On another computer, run the matching `treefiddy-config` from `host/build/` (a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.2.0.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
 
-- **No working firmware:** hold the bottom button while inserting the battery, for 1 s, then run the tool with `-recover`. Update mode ends by itself after 5 min without a connection (the mouse sleeps; click to wake it).
-- **macOS:** allow Bluetooth access for the terminal when asked. A downloaded tool may need `xattr -d com.apple.quarantine treefiddy-update-macos` first.
+- **No working firmware:** hold the bottom button while inserting the battery, for 1 s, then run `scripts/update.sh -recover` (or `treefiddy-config -recover firmware.bin`). Update mode ends by itself after 5 min without a connection (the mouse sleeps; click to wake it).
+- **macOS:** allow Bluetooth access for the terminal when asked. A downloaded tool may need `xattr -d com.apple.quarantine treefiddy-config-macos` first.
 - **Linux:** needs BlueZ (`bluetoothd`). **Windows:** Windows 10 1703 or later.
 
 ## Change settings over Bluetooth
@@ -109,12 +110,13 @@ On another computer, run the matching tool from `host/build/` (a single file, no
 Cursor and wheel directions, sensitivity, the wheel and the button swap can be changed without rebuilding, on a paired, awake mouse with any Tree Fiddy build (release or debug):
 
 ```
-scripts/config.sh                                # list the settings with values and defaults
-scripts/config.sh invert_x=on sensitivity=133    # change settings
-scripts/config.sh defaults                       # back to the defaults from mouse.conf
+scripts/config.sh -list                               # settings with values, defaults, ranges, descriptions
+scripts/config.sh -get sensitivity                    # name=value lines (all settings without names)
+scripts/config.sh -set invert_x=on sensitivity=133    # change settings
+scripts/config.sh -set defaults                       # back to the defaults from mouse.conf
 ```
 
-On another computer: `treefiddy-update -config ...`. The mouse saves changes at once and keeps them across restarts and firmware updates; erasing the mouse clears them.
+On another computer, use `treefiddy-config` with the same options. The mouse saves changes at once and keeps them across restarts and firmware updates; erasing the mouse clears them. `-get` prints the form that `-set` takes: `scripts/config.sh -get > my.conf` and `scripts/config.sh -set $(cat my.conf)` save and restore all settings.
 
 ## Helper scripts
 
@@ -122,14 +124,14 @@ On another computer: `treefiddy-update -config ...`. The mouse saves changes at 
 |---|---|
 | `scripts/log.sh [lines]` | follow the debug log (debug builds) |
 | `scripts/detach.sh` | release the debugger without unplugging it |
-| `scripts/build-tools.sh` | build the Bluetooth update tool for all platforms (needs Go) |
-| `scripts/update.sh` | update the paired mouse over Bluetooth (`-info`, `-recover`, or a `.bin`) |
-| `scripts/config.sh` | show or change the mouse's settings over Bluetooth |
+| `scripts/build-tools.sh` | build `treefiddy-config`, the Bluetooth tool, for all platforms (needs Go) |
+| `scripts/config.sh` | run `treefiddy-config` (`-list`, `-get`, `-set`, `-info`, `-h`), building it when needed |
+| `scripts/update.sh` | update the paired mouse over Bluetooth with the last release build (`-recover`, or a `.bin`) |
 | `tools/fw.sh` | build + flash in one step (same options as `build.sh`) |
 
 ## Configuration: `firmware/m240/mouse.conf`
 
-Edit, then rebuild and flash. Defaults shown. Options with a setting name are only defaults: a value changed with `scripts/config.sh` takes their place.
+Edit, then rebuild and flash. Defaults shown. Options with a setting name are only defaults: a value changed with `scripts/config.sh -set` takes their place.
 
 | Option (`CONFIG_…`) | Default | Meaning |
 |---|---|---|
@@ -173,3 +175,7 @@ Edit, then rebuild and flash. Defaults shown. Options with a setting name are on
 
 `info.md` holds the reverse-engineering notes: pin map, sensor protocol, LED driver, power
 measurements and the investigation tools in `tools/`.
+
+# License
+
+Tree Fiddy source code is licensed under the [GPLv3](LICENSE).

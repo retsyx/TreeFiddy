@@ -37,7 +37,7 @@ func mustUUID(s string) bluetooth.UUID {
 }
 
 // scan runs a scan until match returns true or timeout passes. Stopping is safe against the next scan.
-// TFU_DEBUG=1 in the environment prints every scan result.
+// TFC_DEBUG=1 in the environment prints every scan result.
 func scan(a *bluetooth.Adapter, timeout time.Duration, match func(bluetooth.ScanResult) bool) error {
 	done := make(chan struct{})
 	go func() {
@@ -47,7 +47,7 @@ func scan(a *bluetooth.Adapter, timeout time.Duration, match func(bluetooth.Scan
 		case <-done:
 		}
 	}()
-	debug := os.Getenv("TFU_DEBUG") != ""
+	debug := os.Getenv("TFC_DEBUG") != ""
 	err := a.Scan(func(a *bluetooth.Adapter, r bluetooth.ScanResult) {
 		if debug {
 			fmt.Fprintf(os.Stderr, "scan: %s %q rssi %d\n", r.Address.String(), r.LocalName(), r.RSSI)

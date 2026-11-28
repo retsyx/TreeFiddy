@@ -1,7 +1,8 @@
 /*
  * Firmware update control service (release builds, which run under MCUboot).
  *
- * The host update tool (host/) reaches this service over the existing bonded, encrypted link:
+ * The host tool (host/, treefiddy-config -info / -update) reaches this service over the existing
+ * bonded, encrypted link:
  *  - Info (read): format (1), firmware version major / minor / patch, updater ID (uint16 LE).
  *    The updater advertises as "Tree Fiddy Update %04X" with that ID (firmware/updater).
  *  - Control (write): 0x01 = restart into the updater. The mouse disconnects, sets the retained

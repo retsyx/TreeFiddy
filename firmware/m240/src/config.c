@@ -1,5 +1,6 @@
 /*
- * Settings that can be changed at runtime over Bluetooth (host tool: treefiddy-update -config).
+ * Settings that can be changed at runtime over Bluetooth (host tool: treefiddy-config -list, -get,
+ * -set).
  *
  * mouse.conf gives the defaults. A changed value is saved right away in the settings storage (NVS,
  * next to the bonds) as "m240/<name>" and overrides its default from then on, across restarts and

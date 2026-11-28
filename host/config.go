@@ -96,7 +96,36 @@ func readSettings(c bluetooth.DeviceCharacteristic) ([]setting, error) {
 	return list, nil
 }
 
-func printSettings(list []setting) {
+// openSettings finds the settings characteristic of the connected mouse and reads the table.
+func openSettings(dev bluetooth.Device) (bluetooth.DeviceCharacteristic, []setting, error) {
+	none := bluetooth.DeviceCharacteristic{}
+	svcs, err := dev.DiscoverServices([]bluetooth.UUID{configServiceUUID})
+	if err != nil || len(svcs) == 0 {
+		return none, nil, errors.New("the mouse has no settings service: update its firmware first")
+	}
+	chars, err := svcs[0].DiscoverCharacteristics([]bluetooth.UUID{configCharUUID})
+	if err != nil || len(chars) == 0 {
+		return none, nil, errors.New("settings service without its characteristic")
+	}
+	list, err := readSettings(chars[0])
+	return chars[0], list, err
+}
+
+func findSetting(list []setting, name string) (*setting, error) {
+	for i := range list {
+		if strings.EqualFold(list[i].name, name) {
+			return &list[i], nil
+		}
+	}
+	return nil, fmt.Errorf("unknown setting %q", name)
+}
+
+// listSettings prints the settings as a table (-list).
+func listSettings(dev bluetooth.Device) error {
+	_, list, err := openSettings(dev)
+	if err != nil {
+		return err
+	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "SETTING\tVALUE\tDEFAULT\tRANGE\tDESCRIPTION")
 	for i := range list {
@@ -107,60 +136,79 @@ func printSettings(list []setting) {
 		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", s.name, s.format(s.value), s.format(s.def), rng, s.desc)
 	}
-	w.Flush()
+	return w.Flush()
 }
 
-// configure applies changes ("name=value" or "defaults", in the order given) and lists the settings.
-// Every argument is checked before anything is changed.
-func configure(dev bluetooth.Device, args []string) error {
-	svcs, err := dev.DiscoverServices([]bluetooth.UUID{configServiceUUID})
-	if err != nil || len(svcs) == 0 {
-		return errors.New("the mouse has no settings service: update its firmware first")
+// getSettings prints the named settings, or all of them, as name=value lines (-get): the form that
+// -set takes, so the output can be fed back.
+func getSettings(dev bluetooth.Device, names []string) error {
+	_, list, err := openSettings(dev)
+	if err != nil {
+		return err
 	}
-	chars, err := svcs[0].DiscoverCharacteristics([]bluetooth.UUID{configCharUUID})
-	if err != nil || len(chars) == 0 {
-		return errors.New("settings service without its characteristic")
+	var which []*setting
+	for _, n := range names {
+		s, err := findSetting(list, n)
+		if err != nil {
+			return err
+		}
+		which = append(which, s)
 	}
-	c := chars[0]
-	list, err := readSettings(c)
+	if len(names) == 0 {
+		for i := range list {
+			which = append(which, &list[i])
+		}
+	}
+	for _, s := range which {
+		fmt.Printf("%s=%s\n", s.name, s.format(s.value))
+	}
+	return nil
+}
+
+// setSettings applies "name=value" and "defaults" arguments in the order given, after checking all
+// of them, then prints the changed settings as the mouse now has them (-set).
+func setSettings(dev bluetooth.Device, args []string) error {
+	c, list, err := openSettings(dev)
 	if err != nil {
 		return err
 	}
 	var writes [][]byte
+	changed := make([]bool, len(list))
 	for _, arg := range args {
 		if arg == "defaults" {
 			writes = append(writes, []byte{cmdRestoreDefaults})
+			for i := range changed {
+				changed[i] = true
+			}
 			continue
 		}
 		name, text, ok := strings.Cut(arg, "=")
 		if !ok {
 			return fmt.Errorf("%q: expected name=value or defaults", arg)
 		}
-		var s *setting
-		for i := range list {
-			if strings.EqualFold(list[i].name, name) {
-				s = &list[i]
-			}
-		}
-		if s == nil {
-			return fmt.Errorf("unknown setting %q", name)
+		s, err := findSetting(list, name)
+		if err != nil {
+			return err
 		}
 		v, err := s.parse(text)
 		if err != nil {
 			return err
 		}
 		writes = append(writes, []byte{byte(s.index), byte(v), byte(v >> 8)})
+		changed[s.index] = true
 	}
 	for _, w := range writes {
 		if _, err := c.Write(w); err != nil {
 			return fmt.Errorf("changing the settings: %w", err)
 		}
 	}
-	if len(writes) > 0 {
-		if list, err = readSettings(c); err != nil {
-			return err
+	if list, err = readSettings(c); err != nil {
+		return err
+	}
+	for i := range list {
+		if i < len(changed) && changed[i] {
+			fmt.Printf("%s=%s\n", list[i].name, list[i].format(list[i].value))
 		}
 	}
-	printSettings(list)
 	return nil
 }

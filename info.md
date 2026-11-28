@@ -715,7 +715,8 @@ before the first write, so MCUboot rejects an interrupted upload) and reset; LED
 waiting, steady while connected; System OFF after 5 min without a connection; keeps feeding (or starts)
 the 20 s watchdog, which survives the soft reset from the mouse firmware.
 
-**Host tool** (`host/`, Go + `tinygo.org/x/bluetooth`): finds the paired mouse per OS (BlueZ lists
+**Host tool** (`treefiddy-config` in `host/`, Go + `tinygo.org/x/bluetooth`; `-update`, `-recover`,
+`-info`, and the settings options of §15): finds the paired mouse per OS (BlueZ lists
 connected devices with their services; CoreBluetooth `retrieveConnectedPeripheralsWithServices`;
 Windows `BTHLEDEVICE\{service}_…_<address>` device nodes), reads the info, sends the control command,
 then finds the updater by name and uploads with a minimal SMP/CBOR client. A lost connection is retried
@@ -750,8 +751,9 @@ event, so changes apply immediately.
 GATT service `aacb0010-7758-4ab2-a227-5f29afbf6455`, characteristic `aacb0011`, encryption required:
 
 - read: `[1, count]`, then per setting type (0 on/off, 1 number), value, default, min, max (int16 LE
-  each), name and description (each length-prefixed). The host tool (`-config`) lists and checks
-  settings from this table, so a new setting needs no host change; keep it under 512 bytes.
+  each), name and description (each length-prefixed). The host tool (`treefiddy-config -list`,
+  `-get`, `-set`) lists and checks settings from this table, so a new setting needs no host change;
+  keep it under 512 bytes.
 - write: `[index, value LE16]` sets one setting (ATT error 0x13 outside its range, 0x0D for a wrong
   length); `[0xFF]` restores the defaults.
 

@@ -1,7 +1,20 @@
 #!/bin/sh
-# Show or change the mouse's settings over Bluetooth (release and debug builds). The mouse must be
-# paired with this computer and awake. Builds the tool first if needed (needs Go).
-# Usage: scripts/config.sh                  list the settings with their values and defaults
-#        scripts/config.sh name=value ...   change settings, e.g. invert_x=on sensitivity=133
-#        scripts/config.sh defaults         back to the defaults (mouse.conf) of the firmware
-exec "$(dirname "$0")/update.sh" -config "$@"
+# Run treefiddy-config, the Bluetooth tool for the mouse, built for this computer (host/build/; built
+# first when missing or older than its sources, needs Go). The mouse must be paired and awake.
+# Usage: scripts/config.sh -list                  settings with values, defaults, ranges, descriptions
+#        scripts/config.sh -get [name ...]        settings as name=value lines (all without names)
+#        scripts/config.sh -set name=value ...    change settings; "defaults" restores the defaults
+#        scripts/config.sh -info                  firmware version
+#        scripts/config.sh -h                     all options (firmware updates: scripts/update.sh)
+. "$(dirname "$0")/common.sh"
+case "$(uname -s)-$(uname -m)" in
+  Darwin-*)                   TOOL=treefiddy-config-macos ;;
+  Linux-x86_64)               TOOL=treefiddy-config-linux-amd64 ;;
+  Linux-aarch64)              TOOL=treefiddy-config-linux-arm64 ;;
+  Linux-armv7l | Linux-armv6l) TOOL=treefiddy-config-linux-arm ;;
+  *) die "unsupported computer: run a tool from host/build directly" ;;
+esac
+TOOL="$ROOT/host/build/$TOOL"
+[ -x "$TOOL" ] && [ -z "$(find "$ROOT/host" -newer "$TOOL" \( -name '*.go' -o -name 'go.*' \))" ] ||
+  "$ROOT/scripts/build-tools.sh" > /dev/null || die "building treefiddy-config failed"
+exec "$TOOL" "$@"
