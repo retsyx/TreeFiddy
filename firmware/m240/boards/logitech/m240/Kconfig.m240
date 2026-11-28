@@ -1,0 +1,2 @@
+config BOARD_M240
+	select SOC_NRF52820_QDAA

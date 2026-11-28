@@ -1,0 +1,4 @@
+CONFIG_ARM_MPU=y
+CONFIG_GPIO=y
+# No 32.768 kHz crystal on this board: use the internal RC oscillator (calibrated by MPSL)
+CONFIG_CLOCK_CONTROL_NRF_K32SRC_RC=y

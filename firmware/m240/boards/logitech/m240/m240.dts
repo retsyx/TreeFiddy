@@ -1,0 +1,86 @@
+/*
+ * Logitech M240 Silent mouse PCB with a Nordic nRF52820 (QFN40).
+ * Pin map reverse-engineered by probing; see info.md in the repository root.
+ */
+/dts-v1/;
+#include <nordic/nrf52820_qdaa.dtsi>
+
+/ {
+	model = "Logitech M240 Silent (nRF52820)";
+	compatible = "logitech,m240";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &code_partition;
+	};
+
+	/* Board signals consumed directly by the application (src/board_pins.h). */
+	zephyr,user {
+		/* Buttons: short to GND when pressed, need the internal pull-up. */
+		btn-left-gpios   = <&gpio0 16 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		btn-right-gpios  = <&gpio0 30 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		btn-middle-gpios = <&gpio0 0  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		btn-pair-gpios   = <&gpio0 1  (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		/* Mechanical wheel encoder, common to GND, detents at both 00 and 11, no external pull-ups. */
+		wheel-a-gpios    = <&gpio0 8  GPIO_ACTIVE_HIGH>;
+		wheel-b-gpios    = <&gpio0 29 GPIO_ACTIVE_HIGH>;
+		/* Optical sensor (PixArt PMW3610-family, Product ID 0x4B), 3-wire SPI. */
+		sensor-ncs-gpios    = <&gpio0 20 GPIO_ACTIVE_LOW>;
+		sensor-sclk-gpios   = <&gpio0 3  GPIO_ACTIVE_HIGH>;
+		sensor-sdio-gpios   = <&gpio0 2  GPIO_ACTIVE_HIGH>;
+		sensor-motion-gpios = <&gpio0 17 GPIO_ACTIVE_LOW>;
+		/* AA cell voltage on AIN2 (P0.04), measured with COMP. */
+		battery-ain = <2>;
+		/* White status LED, driven through a small LED-driver IC (marked BA9C/1FI):
+		 * P0.18 = enable (external pull-down), P0.07 = drive input that must keep
+		 * toggling (a static level only gives a ~60 ms flash). Found 2026-11-27. */
+		led-enable-gpios = <&gpio0 18 GPIO_ACTIVE_HIGH>;
+		pwms = <&sw_pwm 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>;
+	};
+};
+
+&gpiote {
+	status = "okay";
+};
+
+/* LED drive waveform on P0.07: TIMER1 + PPI + GPIOTE generate it without CPU involvement
+ * (the nRF52820 has no PWM peripheral). 1 MHz timer clock (prescaler 4). */
+&sw_pwm {
+	status = "okay";
+	channel-gpios = <&gpio0 7 GPIO_ACTIVE_HIGH>;
+	clock-prescaler = <4>;
+};
+
+&gpio0 {
+	status = "okay";
+	/* Use the low-power SENSE/PORT mechanism (not GPIOTE IN channels) for edge interrupts on
+	 * buttons (0, 1, 16, 30), wheel (8, 29) and sensor MOTION (17). */
+	sense-edge-mask = <0x60030103>;
+};
+
+&flash0 {
+	partitions {
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		code_partition: partition@0 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-0";
+			reg = <0x00000000 0x3c000>;
+		};
+
+		storage_partition: partition@3c000 {
+			compatible = "zephyr,mapped-partition";
+			label = "storage";
+			reg = <0x0003c000 0x4000>;
+		};
+	};
+};
+
+/* The DC/DC inductor on the DCC pin is fitted (verified 2026-11-27: enabling REG1 DC/DC while
+ * connected over BLE caused no brownout/reset), so use the more efficient DC/DC mode. */
+&reg1 {
+	regulator-initial-mode = <NRF5X_REG_MODE_DCDC>;
+};

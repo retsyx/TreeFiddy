@@ -1,0 +1,6 @@
+board:
+  name: m240
+  full_name: Logitech M240 Silent (nRF52820)
+  vendor: logitech
+  socs:
+  - name: nrf52820

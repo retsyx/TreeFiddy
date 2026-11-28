@@ -1,0 +1,28 @@
+# Zephyr / nRF Connect SDK build output
+build/
+build.log
+
+# Build artefacts of the bare-metal images (firmware/keepalive, firmware/probe)
+*.elf
+*.hex
+*.bin
+*.map
+*.o
+
+# Editor / language-server caches
+.cache/
+.vscode/
+.idea/
+*.swp
+*~
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store
+
+# Machine-specific agent tool config (local MCP endpoint)
+.codex/
