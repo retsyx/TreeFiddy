@@ -14,8 +14,8 @@ This project uses a Raspberry Pi and a Texas Instruments SN74AXC4T774 level shif
 - A Logitech M240 Silent Bluetooth Mouse.
 - A Raspberry Pi with a 40-pin header, ideally with passwordless sudo, or you will need to reset and flash the mouse as root.
 - An SN74AXC4T774 level shifter (dual supply, per-bit direction). A convenient breakout board for the chip is [available on DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74AXC4T774EVM/10313733?s=N4IgTCBcDaIMoDkDsAWAggDQMIoCpNRAF0BfIA). Or a USB debugger as noted above.
-- A Mac or Linux PC. Windows WSL may work as well.
-- The firmware: either a [release](#use-a-release), or build it yourself from a checkout of this repository, which needs:
+- A Mac or Linux PC with this repository's scripts (a checkout, or a release's source code). Windows WSL may work as well.
+- The firmware: either a [release](#use-a-release), or build it yourself, which needs:
   - The **nRF Connect SDK v3.4.1** and its toolchain (`nrfutil sdk-manager install v3.4.1`. To use another version: set `NCS_VERSION`.)
   - To build the Bluetooth tool (`treefiddy-config`): **Go 1.25** or later (the macOS version only builds on a Mac).
 
@@ -23,23 +23,39 @@ All scripts talk to the Pi as `pi@raspberrypi.local`; for another user or host s
 
 ## Use a release
 
-Each [release](https://github.com/retsyx/TreeFiddy/releases) has the built firmware and tools, so neither the nRF Connect SDK nor Go is needed:
+Each [release](https://github.com/retsyx/TreeFiddy/releases/latest) has the built firmware and Bluetooth tool, so neither the nRF Connect SDK nor Go is needed to flash or update the mouse:
 
-| File | Use |
+| File | For |
 |---|---|
-| `treefiddy-<version>-bundle.tar.gz` | the files below plus the scripts and the Pi's SWD helpers |
-| `treefiddy-<version>-swd-flash.hex` | whole flash image (bootloader + updater + firmware), for "Flash" |
-| `treefiddy-<version>-ble-update.bin` | the firmware, for "Update over Bluetooth" |
-| `treefiddy-config-<platform>` | the Bluetooth tool, a single file (`-macos` is universal) |
+| `treefiddy-<version>-swd-flash.hex` | initial flashing over SWD |
+| `treefiddy-<version>-ble-update.bin` | OTA firmware updates |
+| `treefiddy-config-<platform>` | the Bluetooth tool, for OTA updates and settings: `-macos` (universal), `-linux-amd64`, `-linux-arm64`, `-linux-arm`, `-windows-amd64.exe`, `-windows-arm64.exe` |
 
-To flash the mouse, or to update it with the scripts, download the bundle and unpack it:
+
+### Initial flashing of a wired mouse
+
+Download the release's **Source code (tar.gz)** for the scripts and the `.hex`. Follow sections [Prepare the Pi](#prepare-the-pi) through [Flash](#flash) below from the unpacked source, skipping the "Build the firmware" section, and flash the downloaded image:
 
 ```
-tar xzf treefiddy-0.2.0-bundle.tar.gz
-cd treefiddy-0.2.0-bundle
+tar xzf TreeFiddy-0.2.0.tar.gz && cd TreeFiddy-0.2.0
+scripts/setup-pi.sh
+scripts/erase.sh
+scripts/flash.sh --detach ../treefiddy-0.2.0-swd-flash.hex
 ```
 
-Run the scripts in the rest of this document from there, and skip "Build the firmware" and `scripts/build-tools.sh`: `scripts/flash.sh` flashes the bundle's `.hex`, `scripts/update.sh` sends its `.bin`, and `scripts/config.sh` runs its `treefiddy-config` (clearing the macOS download quarantine first). Updating or changing settings without the scripts, on Windows for example, only needs the tool and the `.bin`: see "Update over Bluetooth".
+### OTA firmware update of a paired mouse
+
+Download the `.bin` and the config tool for your computer, then:
+
+```
+chmod +x treefiddy-config-macos                         # macOS and Linux: downloads are not executable
+xattr -d com.apple.quarantine treefiddy-config-macos    # macOS only: allow the downloaded program
+./treefiddy-config-macos -update treefiddy-0.2.0-ble-update.bin
+```
+
+On Windows: `.\treefiddy-config-windows-amd64.exe -update treefiddy-0.2.0-ble-update.bin`. Recovery and details: "Update over Bluetooth".
+
+**Settings** of a paired, awake mouse: the same tool with the options in "Change settings over Bluetooth", e.g. `./treefiddy-config-macos -set invert_x=on`.
 
 ## Setup the mouse for programming
 
@@ -76,7 +92,7 @@ Copies the SWD helpers to `~/m240` on the Pi, installs OpenOCD if needed and che
 
 ## Build the firmware
 
-Not needed with a [release bundle](#use-a-release).
+Not needed with a [release](#use-a-release).
 
 ```
 scripts/build.sh --release   # the normal firmware: bootloader + Bluetooth updater + mouse firmware
@@ -104,14 +120,14 @@ Mass-erases the nRF52820 and unlocks its debug port. Flash right away: a blank c
 scripts/flash.sh          # --detach: release the debugger afterwards;  optional: file.hex
 ```
 
-Flashes the last build, or in a release bundle the bundle's firmware. A mouse that ran a Tree Fiddy build from before the Bluetooth updater needs `scripts/erase.sh` first (the flash layout changed), and pairing again afterwards.
+Flashes the last build, or the named `.hex`, such as a release's. A mouse that ran a Tree Fiddy build from before the Bluetooth updater needs `scripts/erase.sh` first (the flash layout changed), and pairing again afterwards.
 
 While the debugger holds the SWD port the chip draws ~1.8 mA instead of ~60 µA: use `--detach`
 (or `scripts/detach.sh`) before relying on the battery, or remove the wires.
 
 ## Pair
 
-With no pairing stored the mouse is discoverable as **Tree Fiddy** — pair it in the computer's Bluetooth settings. To move to another computer, hold the bottom button for 3 s: the old pairing is forgotten and the mouse becomes discoverable.
+The mouse is discoverable as **Tree Fiddy** — pair it in the computer's Bluetooth settings. To move to another computer, hold the bottom button for 3 s: the old pairing is forgotten and the mouse becomes discoverable.
 
 LED: fast blink = pairing mode, slow blink = reconnecting, 2 s on = connected, 5 quick flashes = low battery. The mouse sleeps after 15 min without use; a click, movement or the wheel wakes it.
 
@@ -121,15 +137,15 @@ No wires needed once a release build is on the mouse. With the mouse paired and 
 
 ```
 scripts/build-tools.sh    # once: treefiddy-config, the Bluetooth tool, for macOS, Linux and Windows, in host/build/
-scripts/update.sh         # update the mouse with the last release build, or the release bundle's firmware
+scripts/update.sh         # update the mouse with the last release build
 scripts/config.sh -info   # show the mouse's firmware version
 ```
 
-On another computer, Windows included, run the matching `treefiddy-config` from a [release](#use-a-release) or from `host/build/` (a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.2.0-ble-update.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
+With a [release](#use-a-release) or on another computer, Windows included, run the matching `treefiddy-config` (from the release or `host/build/`; a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.2.0-ble-update.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
 
 - **No working firmware:** hold the bottom button while inserting the battery, for 1 s, then run `scripts/update.sh -recover` (or `treefiddy-config -recover firmware.bin`). Update mode ends by itself after 5 min without a connection (the mouse sleeps; click to wake it).
-- **macOS:** allow Bluetooth access for the terminal when asked. A tool downloaded on its own needs `chmod +x treefiddy-config-macos` and may need `xattr -d com.apple.quarantine treefiddy-config-macos` first.
-- **Linux:** needs BlueZ (`bluetoothd`); a tool downloaded on its own needs `chmod +x` first. **Windows:** Windows 10 1703 or later.
+- **macOS:** allow Bluetooth access for the terminal when asked. A downloaded tool may need `xattr -d com.apple.quarantine treefiddy-config-macos` first.
+- **Linux:** needs BlueZ (`bluetoothd`). **Windows:** Windows 10 1703 or later.
 
 ## Change settings over Bluetooth
 
@@ -142,7 +158,7 @@ scripts/config.sh -set invert_x=on sensitivity=133    # change settings
 scripts/config.sh -set defaults                       # back to the defaults from mouse.conf
 ```
 
-On another computer, use `treefiddy-config` with the same options. The mouse saves changes at once and keeps them across restarts and firmware updates; erasing the mouse clears them. `-get` prints the form that `-set` takes: `scripts/config.sh -get > my.conf` and `scripts/config.sh -set $(cat my.conf)` save and restore all settings.
+With a [release](#use-a-release) or on another computer, use `treefiddy-config` with the same options. The mouse saves changes at once and keeps them across restarts and firmware updates; erasing the mouse clears them. `-get` prints the form that `-set` takes: `scripts/config.sh -get > my.conf` and `scripts/config.sh -set $(cat my.conf)` save and restore all settings.
 
 ## Helper scripts
 

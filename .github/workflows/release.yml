@@ -1,6 +1,4 @@
 # Publishes a GitHub release for a pushed v<version> tag, built by build.yml. Release assets:
-#   treefiddy-<version>-bundle.tar.gz   the files below plus the scripts that flash and update with them
-#                                       and the Pi's SWD helpers: no sources, so no SDK or Go needed
 #   treefiddy-<version>-swd-flash.hex   whole flash image (MCUboot + updater + firmware): flash over SWD
 #   treefiddy-<version>-ble-update.bin  firmware only: treefiddy-config -update over Bluetooth
 #   treefiddy-config-<platform>         the Bluetooth tool
@@ -26,8 +24,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-
       - name: Download the build artifacts
         uses: actions/download-artifact@v8
         with:
@@ -45,21 +41,6 @@ jobs:
           fi
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
-      # Only the scripts that work without the sources. Without firmware/m240 next to scripts/, they use
-      # the prebuilt files in the bundle's top directory (scripts/common.sh).
-      - name: Assemble the bundle
-        env:
-          VER: ${{ steps.version.outputs.version }}
-        run: |
-          B=treefiddy-$VER-bundle
-          chmod +x dist/treefiddy-config-*   # the artifact zip dropped the executable bit
-          mkdir -p "$B/scripts"
-          cp README.md LICENSE dist/* "$B/"
-          cp -R tools "$B/"
-          for s in common setup-pi erase flash detach update config; do cp "scripts/$s.sh" "$B/scripts/"; done
-          tar czf "dist/$B.tar.gz" "$B"
-          tar tzvf "dist/$B.tar.gz"
-
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,14 +49,13 @@ jobs:
           DOCS: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/README.md#use-a-release
         run: |
           sed -e "s|@VER@|$VER|g" -e "s|@DOCS@|$DOCS|g" > notes.md <<'EOF'
-          Flash or update the mouse with these files, without building: see [Use a release](@DOCS@).
+          How to use these files: [Use a release](@DOCS@).
 
-          | File | Use |
+          | File | For |
           |---|---|
-          | `treefiddy-@VER@-bundle.tar.gz` | the files below plus the scripts and the Pi's SWD helpers: unpack it and run the scripts from it |
-          | `treefiddy-@VER@-swd-flash.hex` | whole flash image (bootloader + updater + firmware), flashed over SWD |
-          | `treefiddy-@VER@-ble-update.bin` | the firmware, for updates over Bluetooth (`treefiddy-config -update`) |
-          | `treefiddy-config-…` | the Bluetooth tool: a single file for Linux, Windows or macOS (universal) |
+          | `treefiddy-@VER@-swd-flash.hex` | initial flashing over SWD |
+          | `treefiddy-@VER@-ble-update.bin` | OTA firmware updates |
+          | `treefiddy-config-…` | the Bluetooth tool, for OTA updates and settings (macOS universal, Linux, Windows) |
           EOF
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Tree Fiddy $VER" \
             --notes-file notes.md --generate-notes dist/*
