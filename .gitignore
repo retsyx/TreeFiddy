@@ -26,3 +26,4 @@ __pycache__/
 
 # Machine-specific agent tool config (local MCP endpoint)
 .codex/
+.claude/
