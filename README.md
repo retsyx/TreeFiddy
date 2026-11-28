@@ -2,6 +2,9 @@
 
 Replacement Bluetooth LE firmware for the **Logitech M240 Silent** mouse. Once installed, the firmware supports OTA updates and mouse functionality configuration, including inverting X axis, Y axis, and scroll wheel direction.
 
+<center><img src="treefiddy.png" alt="Tree Fiddy, the mouse king" style="vertical-align: middle; padding: 10px; width: 400px"></center>
+
+
 > **Erasing the mouse destroys the Logitech firmware for good.** The chip is read-protected, so the original firmware cannot be backed up or restored.
 
 ## What you need
@@ -19,7 +22,7 @@ All scripts talk to the Pi as `pi@raspberrypi.local`; for another user or host s
 
 ## Setup the mouse for programming
 
-Open the mouse and set up the board for programming as described in [harness/README.md](harness/README.md).
+Open the mouse and set up the board for programming as described in [harness/README.md](harness/README.md). Open the shell by removing the screw in the battery compartment. Remove the mouse board from the case by removing the three screws retaining it in place.
 
 ## Wire the debug port
 
