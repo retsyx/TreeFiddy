@@ -3,14 +3,12 @@
 What we have been able to determine about the mouse's microcontroller and its
 debug interface. Each fact is tagged by source:
 
-- **[SWD]** — read live over the Serial Wire Debug port today (2026-11-27), directly from the silicon.
+- **[SWD]** — read over the Serial Wire Debug port, directly from the silicon.
 - **[BLE]** — reported by the running (original Logitech) firmware over Bluetooth (GATT).
 - **[DS]** — nRF52820 datasheet / product spec (general part fact, *not* measured on this unit).
 - **[given]** — stated by the operator.
-- **[probe]** — measured on this board by driving/reading GPIOs over SWD or with the probe firmware (§10).
+- **[probe]** — measured on this board by driving/reading GPIOs over SWD or with the probe firmware (§12).
 - **[inferred]** — deduced from the above.
-
-Last updated: 2026-11-27 (pin map, sensor, clocks, DC/DC, debug persistence, Tree Fiddy firmware §13).
 
 ---
 
@@ -110,32 +108,29 @@ the DP answered but the AHB-AP was blocked (`Could not find MEM-AP`), so flash,
 RAM, FICR, UICR and the core were all sealed and Logitech's firmware could not
 be read out.
 
-**With explicit operator consent, `CTRL-AP ERASEALL` was performed** and the
-chip is now **blank and unlocked**, verified by cold reconnect:
+**With explicit operator consent, `CTRL-AP ERASEALL` was performed**, which
+unlocked the chip (verified by cold reconnect):
 
 - APPROTECTSTATUS = `0x1` (protection disabled)
 - AHB-AP(0) IDR = `0x24770011` (valid MEM-AP; was `0x23000000` while locked)
 - Core examines: `Cortex-M4 r0p1 processor detected / Examination succeed`
 - Flash @ 0x00000000 reads `0xFFFFFFFF` (erased); UICR erased
-- Full memory read/write + halt/run/single-step now available
+- Full memory read/write + halt/run/single-step available
 
 **This erased all flash + UICR — Logitech's firmware is gone permanently and
-cannot be restored** (no obtainable, flashable image exists). The device is no
-longer a functioning M240; it is a blank nRF52820 dev target ready for custom
-firmware.
+cannot be restored** (no obtainable, flashable image exists). The board now runs
+Tree Fiddy (§13).
 
 **ERASEALL procedure (important gotcha):** trigger `CTRL-AP.ERASEALL`
 (offset `0x04` = 1) **WITHOUT** holding the core in reset, then poll
 `ERASEALLSTATUS` (`0x08`) until it returns to 0 (~175 ms). Holding
 `CTRL-AP.RESET` (`0x00`) asserted during the erase gates the flash-erase clock
 and the operation never completes (ERASEALLSTATUS stays `1` indefinitely and
-APPROTECT never clears). This was the initial failure here.
+APPROTECT never clears).
 
 **Persistence caveat:** this is newer nRF52820 silicon (variant `AAD0`), where
-APPROTECT can re-enable after a pin/power/brownout reset unless `UICR.APPROTECT`
-is programmed to HwDisabled (and firmware sets `APPROTECT.DISABLE`). It is
-unlocked now; a power-cycle may re-lock it (re-running ERASEALL unlocks again on
-a blank chip).
+APPROTECT re-enables after a pin/power/brownout reset unless `UICR.APPROTECT`
+is programmed to HwDisabled and the firmware sets `APPROTECT.DISABLE` (below).
 
 ### REQUIRED to keep SWD open across resets: program UICR.APPROTECT = HwDisabled
 
@@ -154,15 +149,10 @@ On this silicon APPROTECT re-arms on every reset unless **both** of these are do
    APPROTECT" workaround), so a normally-built image handles it; bare-metal code
    must add the write itself.
 
-Do step 1 at the same time you flash custom firmware; until then, just re-run
-ERASEALL if a power-cycle re-locks the (blank) chip.
-
-**Status: DONE and verified.**
-
-- Confirmed the hard way: while the chip was still blank, the operator briefly cut
-  power and the chip **re-locked** (OpenOCD then reports a bogus "Cortex-M4 r0p0,
-  0 breakpoints" and memory reads fail). ERASEALL unlocked it again.
-- `UICR.APPROTECT` is now programmed to **`0xFFFFFF5A`** (via OpenOCD
+- Without them a power cut **re-locks** the chip (seen while it was blank): OpenOCD
+  then reports a bogus "Cortex-M4 r0p0, 0 breakpoints" and memory reads fail.
+  ERASEALL unlocks it again.
+- `UICR.APPROTECT` is programmed to **`0xFFFFFF5A`** (via OpenOCD
   `flash fillw 0x10001208 0xFFFFFF5A 1` on the `nrf52.uicr` bank), and every image
   we flash writes `APPROTECT.DISABLE` (`0x40000558`) ← `UICR.APPROTECT` and `0x5A`
   as its first instructions.
@@ -178,8 +168,7 @@ ERASEALL if a power-cycle re-locks the (blank) chip.
 
 ## 4. nRF52820 reference facts (datasheet — not measured here)
 
-These are general part specifications. (Since the unlock, the on-chip FICR values
-have been read and confirm them — see §5.)
+These are general part specifications; the on-chip FICR values (§5) confirm them.
 
 | Item | Value | Source |
 |---|---|---|
@@ -201,7 +190,7 @@ landed on the genuine dedicated SWD pins.
 
 ## 5. Values read directly from the chip (after unlock)
 
-Previously sealed by APPROTECT; now read live over the AHB-AP:
+Read over the AHB-AP after the unlock (§3):
 
 | Register | Address | Value | Meaning |
 |---|---|---|---|
@@ -217,11 +206,10 @@ Previously sealed by APPROTECT; now read live over the AHB-AP:
 | FICR DEVICEADDR[0..1] | `0x100000A4` | per-device, not recorded | factory BLE address (random-static) |
 | SCB CPUID | `0xE000ED00` | `0x410FC241` | ARM **Cortex-M4 r0p1**, ARMv7-M |
 | SCB CPACR (FPU) | `0xE000ED88` | `0x00000000` | CP10/CP11 denied → **no FPU** (per datasheet) |
-| Flash | `0x00000000` | `0xFFFFFFFF …` | erased (firmware wiped) |
 | UICR.BOOTLOADERADDR | `0x10001014` | `0xFFFFFFFF` | no bootloader registered |
-| UICR.APPROTECT | `0x10001208` | erased (`0xFFFFFFFF`) | unprogrammed → see §3 persistence |
+| UICR.APPROTECT | `0x10001208` | `0xFFFFFF5A` | HwDisabled, programmed by `m240_flash` (§3) |
 
-### Verified working (live test today)
+### Verified working
 
 - **RAM read/write confirmed** across the whole bank: wrote/read `0x20000000`
   (deadbeef) and the top word `0x20007FFC` (a5a5a5a5); `0x20008000` reads 0 →
@@ -235,7 +223,7 @@ Previously sealed by APPROTECT; now read live over the AHB-AP:
 
 | Region | Range | Notes |
 |---|---|---|
-| Code flash | `0x00000000`–`0x00040000` | 256 KB, 4 KB pages; currently erased |
+| Code flash | `0x00000000`–`0x00040000` | 256 KB, 4 KB pages; partitions in §14 |
 | SRAM | `0x20000000`–`0x20008000` | 32 KB; verified writable |
 | FICR | `0x10000000`+ | read-only factory info |
 | UICR | `0x10001000`+ | user config (flash-like, NVMC to write) |
@@ -249,14 +237,6 @@ with the Logitech firmware. Logitech's firmware assigned that
 address itself; it lived in the now-erased firmware, so it is gone. The chip's
 intrinsic factory random-static address is the FICR value above.
 
-Still NOT obtainable by reading this chip:
-- **Logitech's original firmware** — erased, not recoverable.
-
-(Previously listed here as unknowns, now **solved by electrical probing** — see §9/§10:
-the optical-sensor interface (3-wire SPI on P0.20/P0.03/P0.02) and live sensor
-motion, which was read successfully through the probe firmware's RAM mailbox over
-SWD — the "RAM buffer polled over SWD" exfil path works well at ~75 sensor polls/s.)
-
 Additional silicon facts measured after the unlock:
 
 | Item | Value | Meaning |
@@ -266,7 +246,7 @@ Additional silicon facts measured after the unlock:
 | DWT_CTRL `0xE0001000` | `0x4F000001` | NOCYCCNT=1 → **no DWT cycle counter** on this part; use TIMERn/RTC for timing |
 | CLOCK LFXO test | LFCLKSTARTED never fires (3 s) with XL1/XL2 released | **no 32.768 kHz crystal** |
 | CLOCK HFXO test | HFCLKSTARTED after ~10 ms, HFCLKSTAT=`0x10001` | 32 MHz crystal present |
-| POWER.DCDCEN | `0` at reset; **DC/DC inductor is fitted** | verified 2026-11-27: setting DCDCEN=1 over SWD while connected over BLE ran 15 s with no reset/brownout; the firmware now boots in DC/DC mode (`&reg1` in the board DTS) |
+| POWER.DCDCEN | `0` at reset; **DC/DC inductor is fitted** | setting DCDCEN=1 over SWD while connected over BLE ran 15 s with no reset/brownout; the firmware boots in DC/DC mode (`&reg1` in the board DTS) |
 | POWER.USBREGSTATUS | `0` | no VBUS (USB not used) |
 
 Not dumped (deliberately): FICR encryption/identity roots (ER `0x10000080`,
@@ -274,14 +254,13 @@ IR `0x10000090`) — per-device crypto secrets, not relevant to this work.
 
 ---
 
-## 6. BLE-side facts (firmware-reported, for completeness)
+## 6. BLE-side facts (original Logitech firmware)
 
 Enumerated over BlueZ while bonded to the host.
 
 - Services: GAP `0x1800`, GATT `0x1801`, Device Info `0x180A`, Battery `0x180F`,
   **HID-over-GATT `0x1812`**, Logitech "BLE Pro" vendor `0xFD72`, Logitech
   **HID++** `0x00010000-0000-1000-8000-011f2000046d` (char `00010001` = the HID++ pipe).
-- Battery: 100%.
 - Firmware update path over BLE: proprietary **HID++ DFU** only, images are
   **Logitech-signed** — no custom-firmware route over BLE.
 
@@ -326,11 +305,10 @@ or floating, **both ports go high-impedance and every channel dies at once.** TI
 also recommends a pull-up to VCCA so the part defaults to Hi-Z during power
 up/down — meaning it must be *actively* held low to operate.
 
-> This is exactly the fault hit on 2026-11-27: both SWCLK and SWDIO read
-> high-Z (the Pi's own internal pulls won on both lines) until the shared OE /
-> VCCB / ground path was reseated, after which SWD connected immediately. **If
-> SWD goes silent on both lines together, check OE and VCCB first — not the
-> individual signal joints.**
+> **If SWD goes silent on both lines together, check OE and VCCB first — not the
+> individual signal joints.** Symptom seen here: both SWCLK and SWDIO read high-Z
+> (the Pi's own internal pulls win on both lines); reseating the shared OE / VCCB /
+> ground path fixed it.
 
 ### Supply / reference rails
 
@@ -342,8 +320,7 @@ up/down — meaning it must be *actively* held low to operate.
 ### Timing — minimum clock required by the chip
 
 - **nRF52820 `SWDCLK`: minimum 0.125 MHz (125 kHz), maximum 8 MHz** [DS].
-  Clocking **below 125 kHz is out of spec** and was a real failure mode here
-  (early attempts at 8–50 kHz).
+  Clocking **below 125 kHz is out of spec** and fails (seen at 8–50 kHz).
 - The SN74AXC4T774 is rated far above this (hundreds of MHz), so **the shifter is
   never the speed bottleneck.**
 - The Pi 5 bit-bang (OpenOCD `linuxgpiod`, which **ignores `adapter speed`**)
@@ -436,7 +413,7 @@ read/write the GPIO peripheral at `0x50000000` directly; `P0.IN` = `0x50000510`,
    external pull-ups** (with internal pulls off, nothing raises the lines), so at a `00` detent the
    13 kΩ internal pull-ups would draw ~300 µA continuously: the firmware duty-cycles them (see §13).
 
-## 10. Optical sensor (found 2026-11-27)
+## 10. Optical sensor
 
 Found by brute force with the probe firmware (§12): every ordered (NCS, SCLK, SDIO) triple
 of the floating pins was tried with a PixArt-style register read; exactly one combination
@@ -447,7 +424,7 @@ answered consistently:
 | NCS (active-low chip select) | **P0.20** |
 | SCLK | **P0.03** |
 | SDIO (bidirectional data) | **P0.02** |
-| MOTION (probable) | P0.17 |
+| MOTION (active-low) | P0.17 |
 
 **Protocol** (PixArt 3-wire, verified working at ~500 kHz bit-bang): SCLK idles high; host
 changes SDIO while SCLK is low, device samples on the rising edge; MSB first. Byte 1 =
@@ -487,13 +464,13 @@ Power-on register dump (reads of 0x00–0x7F, no side effects observed):
 **Motion verified:** reading 0x02→0x05 in a loop while the mouse was slid ~10 cm horizontally
 accumulated **X ≈ −2950, Y ≈ −50** → the sensor X axis is the mouse's horizontal axis;
 roughly **750 counts/inch** at the power-on default (rough, hand-measured distance).
-Axis signs still to be confirmed (the operator may have moved left, not right).
+The sensor is mounted rotated 180° (§0).
 The sensor is powered whenever the mouse is on (no MCU-controlled power switch found).
 
 **Bench caveat:** the debug rig holds the mouse slightly off the desk; it only tracks while
 pressed flat (SQUAL jumps from ~4 to 15–56, shutter from 1600 to <300).
 
-## 11. White status LED — solved (2026-11-27)
+## 11. White status LED
 
 The bright white LED sits behind a small 5–6 pin driver IC (marked `BA9C`, possibly `1FI`;
 not in public marking databases). A white LED needs more than the 2.0 V rail, so the IC is
@@ -588,7 +565,7 @@ Build (bare metal): `. tools/ncs-env.sh` (puts the SDK's GCC on `PATH`), then
 with `<opt>` = `-Os` for `keepalive/`, `-O2` for `probe/`.
 SDK for the real firmware: nRF Connect SDK **v3.4.1**, located through `nrfutil sdk-manager` (`tools/ncs-env.sh`).
 
-## 13. Tree Fiddy firmware (`firmware/m240`, working 2026-11-27)
+## 13. Tree Fiddy firmware (`firmware/m240`)
 
 A fresh BLE mouse firmware for this board, built on nRF Connect SDK **v3.4.1** (Zephyr 4.4 +
 SoftDevice Controller). Custom board definition: `firmware/m240/boards/logitech/m240`
@@ -650,7 +627,7 @@ timeout) → `m240_wake` always does a CTRL-AP soft reset before the APPROTECT c
 sleeping chip from being mistaken for a locked one and mass-erased). OpenOCD stops draining RTT after a halt/resume; re-run
 `rtt_start.py` (fw.sh does) if the log goes quiet.
 
-**Idle behaviour (measured 2026-11-27 with the SWD-readable `m240_stats` counters, `tools/stats.py`):**
+**Idle behaviour (measured with the SWD-readable `m240_stats` counters, `tools/stats.py`):**
 between inputs the MCU sits in System ON idle (WFE, low-power sub-mode) with the BLE link up.
 Untouched — lifted in the rig (90 s) and resting flat on the desk under a cloth (60 s) — there were
 **zero** MOTION interrupts, sensor reads, wheel polls, button interrupts or reports: the sensor
@@ -687,7 +664,7 @@ mechanism as the buttons); default
 sensitivity is the sensor's power-on resolution (~750 CPI; `CONFIG_M240_SENSITIVITY_PERCENT=133`
 ≈ the original 1000 DPI).
 
-## 14. Bluetooth firmware updates (MCUboot + updater, 2026-11-27)
+## 14. Bluetooth firmware updates (MCUboot + updater)
 
 Release builds (`scripts/build.sh --release`, sysbuild) are three images. No signing: MCUboot only
 checks each image's SHA-256.
@@ -709,7 +686,7 @@ set the retained boot-mode byte (GPREGRET1, `zephyr,boot-mode`), (b) the bottom 
 from System OFF (it still waits up to ~1 s on every boot while the button is down), or (c) slot0 has no valid image. It hash-checks each image once and records that in
 the slot trailer (`MCUBOOT_VALIDATE_PRIMARY_SLOT_ONCE`, set by `sysbuild/mcuboot_hooks` because Kconfig
 offers it only for single-slot mode): checking the 148 KB image takes ~340 ms on this chip (no flash
-cache), reset-to-firmware is now ~4 ms. Before jumping, the hook write-protects MCUboot and the updater
+cache), reset-to-firmware is ~4 ms. Before jumping, the hook write-protects MCUboot and the updater
 with the ACL (verified: regions `0x0+0x3000` and `0x29000+0x15000`, perm 2), unless `DHCSR.C_DEBUGEN` is
 set; `m240_wake` (tools/m240_procs.tcl) sets it so both regions stay reflashable over SWD.
 
@@ -751,7 +728,7 @@ succeeded (one with an automatic reconnect). Interrupted upload → reset → MC
 `-recover` completes. macOS: recovery upload in 24 s. **Not tested:** Windows; macOS with a paired mouse;
 the bottom-button entry; the updater LED by eye.
 
-## 15. Runtime settings over Bluetooth (`src/config.c`, 2026-11-27)
+## 15. Runtime settings over Bluetooth (`src/config.c`)
 
 Release and debug builds. Settings `invert_x`, `invert_y`, `sensitivity`, `swap_buttons`, `wheel`,
 `wheel_invert`, `wheel_multiplier`, with the mouse.conf options as defaults. A change is saved at once
