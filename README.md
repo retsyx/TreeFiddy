@@ -37,10 +37,10 @@ Each [release](https://github.com/retsyx/TreeFiddy/releases/latest) has the buil
 Download the release's **Source code (tar.gz)** for the scripts and the `.hex`. Follow sections [Prepare the Pi](#prepare-the-pi) through [Flash](#flash) below from the unpacked source, skipping the "Build the firmware" section, and flash the downloaded image:
 
 ```
-tar xzf TreeFiddy-0.2.0.tar.gz && cd TreeFiddy-0.2.0
+tar xzf TreeFiddy-0.3.0.tar.gz && cd TreeFiddy-0.3.0
 scripts/setup-pi.sh
 scripts/erase.sh
-scripts/flash.sh --detach ../treefiddy-0.2.0-swd-flash.hex
+scripts/flash.sh --detach ../treefiddy-0.3.0-swd-flash.hex
 ```
 
 ### OTA firmware update of a paired mouse
@@ -50,10 +50,10 @@ Download the `.bin` and the config tool for your computer, then:
 ```
 chmod +x treefiddy-config-macos                         # macOS and Linux: downloads are not executable
 xattr -d com.apple.quarantine treefiddy-config-macos    # macOS only: allow the downloaded program
-./treefiddy-config-macos -update treefiddy-0.2.0-ble-update.bin
+./treefiddy-config-macos -update treefiddy-0.3.0-ble-update.bin
 ```
 
-On Windows: `.\treefiddy-config-windows-amd64.exe -update treefiddy-0.2.0-ble-update.bin`. Recovery and details: "Update over Bluetooth".
+On Windows: `.\treefiddy-config-windows-amd64.exe -update treefiddy-0.3.0-ble-update.bin`. Recovery and details: "Update over Bluetooth".
 
 **Settings** of a paired, awake mouse: the same tool with the options in "Change settings over Bluetooth", e.g. `./treefiddy-config-macos -set invert_x=on`.
 
@@ -141,7 +141,7 @@ scripts/update.sh         # update the mouse with the last release build
 scripts/config.sh -info   # show the mouse's firmware version
 ```
 
-With a [release](#use-a-release) or on another computer, Windows included, run the matching `treefiddy-config` (from the release or `host/build/`; a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.2.0-ble-update.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
+With a [release](#use-a-release) or on another computer, Windows included, run the matching `treefiddy-config` (from the release or `host/build/`; a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.3.0-ble-update.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
 
 - **No working firmware:** hold the bottom button while inserting the battery, for 1 s, then run `scripts/update.sh -recover` (or `treefiddy-config -recover firmware.bin`). Update mode ends by itself after 5 min without a connection (the mouse sleeps; click to wake it).
 - **macOS:** allow Bluetooth access for the terminal when asked. A downloaded tool may need `xattr -d com.apple.quarantine treefiddy-config-macos` first.
@@ -217,7 +217,7 @@ Edit, then rebuild and flash. Defaults shown. Options with a setting name are on
 Set the version in `firmware/m240/VERSION` and commit, then tag that commit `v<version>` and push the tag:
 
 ```
-git tag v0.2.0 && git push origin v0.2.0
+git tag v0.3.0 && git push origin v0.3.0
 ```
 
 The Release workflow (`.github/workflows/release.yml`) builds the firmware and `treefiddy-config` and publishes a GitHub release with the files listed in [Use a release](#use-a-release). It fails if the tag does not match `VERSION`.
