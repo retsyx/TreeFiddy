@@ -192,7 +192,7 @@ func updateFirmware(adapter *bluetooth.Adapter, img *firmwareImage, recoverMode 
 		if err == nil {
 			smp.queryBufSize()
 			if attempt == 1 {
-				fmt.Printf("Connected to %s. Uploading (the first step erases the old firmware)...\n", name)
+				fmt.Printf("Connected to %s. Uploading...\n", name)
 			}
 			err = smp.upload(img, func(done, total int) {
 				fmt.Printf("\r  %3d%%  %d / %d bytes", done*100/total, done, total)
