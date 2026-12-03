@@ -235,8 +235,8 @@ Read over the AHB-AP after the unlock (§3):
 The factory FICR address is **not** the address the mouse advertised on-air
 with the Logitech firmware. Logitech's firmware assigned that
 address itself; it lived in the now-erased firmware, so it is gone. The chip's
-intrinsic factory random-static address is the FICR value above; Tree Fiddy uses it
-as its identity address (§13).
+intrinsic factory random-static address is the FICR value above; Tree Fiddy does not
+use it on air (§13).
 
 Additional silicon facts measured after the unlock:
 
@@ -577,11 +577,14 @@ interrupt uses the low-power GPIO SENSE/PORT mechanism instead of GPIOTE channel
 
 - BLE HID mouse (HOGP): 3 buttons, 16-bit X/Y, 8-bit wheel in one input report; boot-mouse
   protocol supported; Battery Service (from the COMP measurement of P0.04) and Device Information.
-- Advertises as **"Tree Fiddy"** from resolvable private addresses (`CONFIG_BT_PRIVACY`: a new
-  one every 15 min and every boot). The identity address, sent to the host with the IRK when
-  pairing, is the chip's factory random-static address (FICR DEVICEADDR, §5); pairing mode keeps
-  the identity and IRK. Hosts bonded to firmware without privacy never got the IRK and must
-  re-pair. LE Secure Connections, Just Works, bond stored in flash (NVS, last 8 KB).
+- Advertises as **"Tree Fiddy"** from a random static address of its own: Bluetooth identity 1
+  (`CONFIG_BT_ID_MAX=2`), created on first boot and kept in the settings with the bond. The
+  address stays the same while a bond lasts; pairing mode replaces it (`bt_id_reset`), so hosts
+  paired before no longer recognise the mouse. No privacy (0.3.0 used resolvable private
+  addresses): hosts need no IRK. The factory address (identity 0, FICR DEVICEADDR, §5) is not
+  used; bonds that firmware before 0.4.0 left on it are dropped at boot (they would take the only
+  key slot), so those hosts must re-pair. LE Secure Connections, Just Works, bond stored in flash
+  (NVS, last 8 KB).
 - One host. No bond → pairing mode automatically. **Hold the bottom button 3 s** (or a button set
   to `pair`, §15) → forget the host and become discoverable (180 s); on a sleeping mouse the press
   that wakes it counts (the hold is timed from boot, less the second MCUboot waits for the bottom
@@ -654,18 +657,21 @@ measuring, run `~/m240/swd_release.sh` on the Pi (clears CDBGPWRUPREQ/CSYSPWRUPR
 parks the level shifter mouse-side high-Z); no power cycle needed. `swd_attach.sh` (or `fw.sh`)
 reconnects.
 
-**Resource use:** debug build (standalone, no LTO) 192,392 B flash, 31,184 B RAM (95 %); release
-build (no logging, LTO) 151,072 B of the 155,592 B MCUboot slot (4,520 B free), 27,792 B RAM (85 %).
+**Resource use:** debug build (standalone, no LTO) 191,436 B flash, 31,120 B RAM (95 %); release
+build (no logging, LTO) 150,128 B of the 155,592 B MCUboot slot (5,464 B free), 27,664 B RAM (84 %).
 Without LTO the release image is ~160 KB and would not fit the slot.
 
 **Verified on hardware:** buttons, wheel (every notch, both directions), motion, axis directions
 and scroll direction (operator, macOS), pairing via the button, bond persistence across reflash,
 battery level (1560 mV → 100 %), sleep entry, wake on click + reconnect, DC/DC operation,
 status LED (reconnect blink + connected glow after power-on, seen by the operator). Hosts
-seen: BlueZ 5.82 (15 ms / latency 30) and macOS (7.5 ms / latency 44 / 2 s timeout).
+seen: BlueZ 5.82 (15 ms / latency 30) and macOS (7.5 ms / latency 44 / 2 s timeout). Address
+scheme (0.4.0, BlueZ): the update from 0.3.0 dropped the old bond and came up in pairing mode under
+a new static address; that address survived deep sleep and 18 reboots through the updater; a
+pairing-button hold switched to a new address, and the old host never reconnected.
 
 **Not yet done / open:** wake-on-motion not explicitly tested (same SENSE
-mechanism as the buttons); privacy (resolvable private addresses) not yet tested on hardware; default
+mechanism as the buttons); default
 sensitivity is the sensor's power-on resolution (~750 CPI; `CONFIG_M240_SENSITIVITY_PERCENT=133`
 ≈ the original 1000 DPI).
 
@@ -677,7 +683,7 @@ checks each image's SHA-256.
 | Partition | Address | Size | Content |
 |---|---|---|---|
 | `boot_partition` | `0x00000` | 12 KB | MCUboot (~10 KB), firmware-loader mode — `firmware/m240/sysbuild/mcuboot/` |
-| `slot0_partition` | `0x03000` | 152 KB | mouse firmware (151 KB, needs LTO) |
+| `slot0_partition` | `0x03000` | 152 KB | mouse firmware (150 KB, needs LTO) |
 | `slot1_partition` | `0x29000` | 84 KB | updater (~80 KB) — `firmware/updater/` |
 | `storage_partition` | `0x3E000` | 8 KB | bonds (NVS), also used by debug builds |
 

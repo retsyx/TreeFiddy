@@ -55,6 +55,8 @@ xattr -d com.apple.quarantine treefiddy-config-macos    # macOS only: allow the 
 
 On Windows: `.\treefiddy-config-windows-amd64.exe -update treefiddy-0.3.0-ble-update.bin`. Recovery and details: "Update over Bluetooth".
 
+Updating from firmware before 0.4.0 ends the pairing: the mouse restarts in pairing mode under a new Bluetooth address. Remove the old Tree Fiddy from the computer's Bluetooth settings and pair again.
+
 **Settings** of a paired, awake mouse: the same tool with the options in "Change settings over Bluetooth", e.g. `./treefiddy-config-macos -set invert_x=on`.
 
 ## Setup the mouse for programming
@@ -127,7 +129,7 @@ While the debugger holds the SWD port the chip draws ~1.8 mA instead of ~60 µA:
 
 ## Pair
 
-The mouse is discoverable as **Tree Fiddy** — pair it in the computer's Bluetooth settings. To move to another computer, hold the bottom button for 3 s: the old pairing is forgotten and the mouse becomes discoverable.
+The mouse is discoverable as **Tree Fiddy** — pair it in the computer's Bluetooth settings. To move to another computer, hold the bottom button for 3 s: the old pairing is forgotten and the mouse becomes discoverable under a new Bluetooth address (the previous computer no longer recognises it; remove it there).
 
 LED: fast blink = pairing mode, slow blink = reconnecting, 2 s on = connected, 5 quick flashes = low battery. The mouse sleeps after 15 min without use; a click, movement or the wheel wakes it.
 
@@ -141,7 +143,7 @@ scripts/update.sh         # update the mouse with the last release build
 scripts/config.sh -info   # show the mouse's firmware version
 ```
 
-With a [release](#use-a-release) or on another computer, Windows included, run the matching `treefiddy-config` (from the release or `host/build/`; a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.3.0-ble-update.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept.
+With a [release](#use-a-release) or on another computer, Windows included, run the matching `treefiddy-config` (from the release or `host/build/`; a single file, nothing to install) with the `.bin`: `treefiddy-config -update treefiddy-0.3.0-ble-update.bin`. The mouse restarts into its updater (LED double-blinks, then stays lit), receives the firmware (~30 s) and restarts; the pairing is kept (except when updating from firmware before 0.4.0, see above).
 
 - **No working firmware:** hold the bottom button while inserting the battery, for 1 s, then run `scripts/update.sh -recover` (or `treefiddy-config -recover firmware.bin`). Update mode ends by itself after 5 min without a connection (the mouse sleeps; click to wake it).
 - **macOS:** allow Bluetooth access for the terminal when asked. A downloaded tool may need `xattr -d com.apple.quarantine treefiddy-config-macos` first.

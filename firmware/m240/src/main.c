@@ -7,6 +7,9 @@
  *  - One bonded host. With no bond, or after holding the pairing button for
  *    CONFIG_M240_PAIR_HOLD_MS, the mouse enters pairing mode (discoverable). A new bond
  *    replaces the old one. Outside pairing mode new pairings are rejected.
+ *  - Advertises from a random static address of its own (Bluetooth identity MOUSE_ID). It stays
+ *    the same for as long as a bond lasts; pairing mode replaces it together with the bond, so
+ *    hosts paired earlier no longer recognise the mouse.
  *  - Reconnects to the bonded host with fast, then slower advertising; gives up after
  *    CONFIG_M240_ADV_RECONNECT_S and goes to deep sleep (System OFF).
  *  - While connected, deep sleep after CONFIG_M240_IDLE_SLEEP_S without input.
@@ -34,6 +37,9 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 #define DEVICE_NAME     CONFIG_BT_DEVICE_NAME
 #define DEVICE_NAME_LEN (sizeof(DEVICE_NAME) - 1)
 
+/* The identity the mouse advertises and bonds on (CONFIG_BT_ID_MAX=2). Identity 0 keeps the chip's
+ * factory address and is not used: Zephyr cannot give it a new address (bt_id_reset refuses it). */
+#define MOUSE_ID         1
 #define MAX_INFLIGHT     2
 #define REPORT_RETRY     K_MSEC(10)    /* resend after a failed notification (e.g. no buffer) */
 #define SEC_TIMEOUT_S    15            /* reconnect mode: drop links that never encrypt */
@@ -216,11 +222,12 @@ static void adv_start(void)
 		return;
 	}
 
-	const struct bt_le_adv_param param = BT_LE_ADV_PARAM_INIT(
+	struct bt_le_adv_param param = BT_LE_ADV_PARAM_INIT(
 		BT_LE_ADV_OPT_CONN, adv_fast ? ADV_FAST_MIN : ADV_SLOW_MIN,
 		adv_fast ? ADV_FAST_MAX : ADV_SLOW_MAX, NULL);
 	int err;
 
+	param.id = MOUSE_ID;
 	if (adv_running) {
 		(void)bt_le_adv_stop();
 		adv_running = false;
@@ -288,8 +295,27 @@ static int bond_count(void)
 {
 	int n = 0;
 
-	bt_foreach_bond(BT_ID_DEFAULT, count_bond, &n);
+	bt_foreach_bond(MOUSE_ID, count_bond, &n);
 	return n;
+}
+
+/* Create the mouse's identity on first boot; afterwards Zephyr keeps it in the settings with the
+ * bond. Bonds on identity 0 come from firmware before 0.4.0, which advertised from it: they would
+ * take the only key slot (CONFIG_BT_MAX_PAIRED=1 counts all identities) and block every new
+ * pairing, so drop them. */
+static void mouse_identity_init(void)
+{
+	size_t ids;
+
+	bt_id_get(NULL, &ids);
+	if (ids <= MOUSE_ID) {
+		int err = bt_id_create(NULL, NULL);
+
+		if (err != MOUSE_ID) {
+			LOG_ERR("bt_id_create: %d", err);
+		}
+	}
+	bt_unpair(BT_ID_DEFAULT, NULL);
 }
 
 static enum bt_security_err pairing_accept(struct bt_conn *conn,
@@ -329,10 +355,21 @@ static void enter_pairing_mode(void)
 {
 	LOG_INF("pairing mode: forgetting previous host");
 	pairing_mode = true;
-	/* Forget the old host right away; otherwise it auto-reconnects as soon as we advertise
-	 * and occupies the only connection slot, so the new host never gets to pair. This also
-	 * frees the only bond slot (CONFIG_BT_MAX_PAIRED=1) for the new host. */
-	bt_unpair(BT_ID_DEFAULT, BT_ADDR_LE_ANY);
+	/* Forget the old host right away and move to a new address; otherwise the old host
+	 * auto-reconnects as soon as we advertise and occupies the only connection slot, so the new
+	 * host never gets to pair. Resetting the identity also unpairs it, which frees the only bond
+	 * slot (CONFIG_BT_MAX_PAIRED=1) and drops a link to the old host. Zephyr refuses to reset an
+	 * identity that an advertiser is using. */
+	if (adv_running) {
+		(void)bt_le_adv_stop();
+		adv_running = false;
+	}
+	int err = bt_id_reset(MOUSE_ID, NULL, NULL);
+
+	if (err < 0) {
+		LOG_ERR("bt_id_reset: %d", err);
+		bt_unpair(MOUSE_ID, NULL); /* at least forget the old host */
+	}
 	if (cur_conn) {
 		/* advertising restarts from disconnected() -> 'recycled' */
 		bt_conn_disconnect(cur_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
@@ -582,6 +619,7 @@ int main(void)
 		return 0;
 	}
 	settings_load_subtree("bt"); /* config_init() has loaded the "m240" settings already */
+	mouse_identity_init();
 
 	int bonds = bond_count();
 
