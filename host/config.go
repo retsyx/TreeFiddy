@@ -22,26 +22,47 @@ var (
 
 const cmdRestoreDefaults = 0xff
 
+// Setting types in the table; the tool treats types it does not know as numbers
+const (
+	typeOnOff  = 0
+	typeButton = 2 // a button's function, named by buttonFunctions
+)
+
+// buttonFunctions names the values of button settings (enum btn_fn in firmware/m240/src/app.h)
+var buttonFunctions = []string{"left", "right", "middle", "pair", "none"}
+
 // setting is one entry of the table the mouse describes its settings with
 type setting struct {
 	index                int
-	onOff                bool
+	kind                 int
 	value, def, min, max int
 	name, desc           string
 }
 
 func (s *setting) format(v int) string {
-	if !s.onOff {
-		return strconv.Itoa(v)
-	}
-	if v != 0 {
+	switch {
+	case s.kind == typeOnOff && v != 0:
 		return "on"
+	case s.kind == typeOnOff:
+		return "off"
+	case s.kind == typeButton && v >= 0 && v < len(buttonFunctions):
+		return buttonFunctions[v]
 	}
-	return "off"
+	return strconv.Itoa(v)
+}
+
+// choices are the names a button setting takes
+func (s *setting) choices() []string {
+	var names []string
+	for v := s.min; v <= s.max; v++ {
+		names = append(names, s.format(v))
+	}
+	return names
 }
 
 func (s *setting) parse(text string) (int, error) {
-	if s.onOff {
+	switch s.kind {
+	case typeOnOff:
 		switch strings.ToLower(text) {
 		case "on", "yes", "y", "true", "1":
 			return 1, nil
@@ -49,6 +70,13 @@ func (s *setting) parse(text string) (int, error) {
 			return 0, nil
 		}
 		return 0, fmt.Errorf("%s: expected on or off, not %q", s.name, text)
+	case typeButton:
+		for i, name := range s.choices() {
+			if strings.EqualFold(text, name) {
+				return s.min + i, nil
+			}
+		}
+		return 0, fmt.Errorf("%s: expected one of %s, not %q", s.name, strings.Join(s.choices(), ", "), text)
 	}
 	v, err := strconv.Atoi(text)
 	if err != nil || v < s.min || v > s.max {
@@ -57,8 +85,20 @@ func (s *setting) parse(text string) (int, error) {
 	return v, nil
 }
 
-// readSettings reads and decodes the table: format 1, count, then per setting type (0 = on/off),
-// value, default, min, max (int16 LE), name and description (each length-prefixed).
+// valid describes the values a setting takes (-list)
+func (s *setting) valid() string {
+	switch s.kind {
+	case typeOnOff:
+		return "on/off"
+	case typeButton:
+		return strings.Join(s.choices(), "/")
+	}
+	return fmt.Sprintf("%d-%d", s.min, s.max)
+}
+
+// readSettings reads and decodes the table: format 1, count, then per setting type (0 = on/off,
+// 1 = number, 2 = button), value, default, min, max (int16 LE), name and description (each
+// length-prefixed).
 func readSettings(c bluetooth.DeviceCharacteristic) ([]setting, error) {
 	buf := make([]byte, 512)
 	n, err := c.Read(buf)
@@ -86,7 +126,7 @@ func readSettings(c bluetooth.DeviceCharacteristic) ([]setting, error) {
 			return nil, truncated
 		}
 		i16 := func(off int) int { return int(int16(binary.LittleEndian.Uint16(b[off:]))) }
-		list[i] = setting{index: i, onOff: b[0] == 0, value: i16(1), def: i16(3), min: i16(5), max: i16(7)}
+		list[i] = setting{index: i, kind: int(b[0]), value: i16(1), def: i16(3), min: i16(5), max: i16(7)}
 		b = b[9:]
 		if list[i].name, err = str(); err != nil {
 			return nil, err
@@ -132,11 +172,7 @@ func listSettings(dev bluetooth.Device) error {
 	fmt.Fprintln(w, "SETTING\tVALUE\tDEFAULT\tRANGE\tDESCRIPTION")
 	for i := range list {
 		s := &list[i]
-		rng := "on/off"
-		if !s.onOff {
-			rng = fmt.Sprintf("%d-%d", s.min, s.max)
-		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", s.name, s.format(s.value), s.format(s.def), rng, s.desc)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", s.name, s.format(s.value), s.format(s.def), s.valid(), s.desc)
 	}
 	return w.Flush()
 }

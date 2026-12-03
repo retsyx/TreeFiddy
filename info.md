@@ -582,14 +582,15 @@ interrupt uses the low-power GPIO SENSE/PORT mechanism instead of GPIOTE channel
   pairing, is the chip's factory random-static address (FICR DEVICEADDR, §5); pairing mode keeps
   the identity and IRK. Hosts bonded to firmware without privacy never got the IRK and must
   re-pair. LE Secure Connections, Just Works, bond stored in flash (NVS, last 8 KB).
-- One host. No bond → pairing mode automatically. **Hold the bottom button 3 s** → forget the host
-  and become discoverable (180 s); on a sleeping mouse the press that wakes it counts (the hold is
-  timed from boot, less the second MCUboot waits, §14). Outside pairing mode, new pairing attempts
-  are rejected.
+- One host. No bond → pairing mode automatically. **Hold the bottom button 3 s** (or a button set
+  to `pair`, §15) → forget the host and become discoverable (180 s); on a sleeping mouse the press
+  that wakes it counts (the hold is timed from boot, less the second MCUboot waits for the bottom
+  button, §14). Outside pairing mode, new pairing attempts are rejected.
 - Reconnect: fast (20–30 ms) then slow (100–150 ms) advertising for 60 s; links that never encrypt
   are dropped. Observed: wake-from-sleep → reconnected in **75 ms**, encrypted at 240 ms (BlueZ).
 - Deep sleep (System OFF) after 15 min idle while connected or when advertising times out; any
-  button, sensor motion, or the wheel (from a `11` detent) wakes it. The wake click itself is not sent.
+  button (except one set to `none`), sensor motion, or the wheel (from a `11` detent) wakes it.
+  The wake click itself is not sent.
 - Reports are paced by the radio (≤2 notifications queued; motion accumulates in between).
 - Wheel power: after 300 ms idle, contacts resting closed get pull-*downs* (no current) and are
   sampled with a 3 µs pull-up pulse — every 10 ms for the first 3 s, then every 40 ms (measured:
@@ -605,11 +606,11 @@ interrupt uses the low-power GPIO SENSE/PORT mechanism instead of GPIOTE channel
 
 **Settings — one file: `firmware/m240/mouse.conf`** (merged over `prj.conf`): sensor rotation
 (180 for this board) and per-axis flips, sensitivity %, wheel enable / direction / steps per notch,
-left/right swap, debounce, pairing hold time, sleep/advertising timeouts, wheel power-saving
+button functions, debounce, pairing hold time, sleep/advertising timeouts, wheel power-saving
 timings, battery period / low threshold, BLE name / DIS / PnP IDs, preferred connection
 parameters, LED waveform and blink timings, debug switches. Option definitions and help text
-are in `firmware/m240/Kconfig`. The axis flips, sensitivity, wheel options and button swap are
-only the defaults of runtime settings (§15).
+are in `firmware/m240/Kconfig`. The axis flips, sensitivity, wheel options and button functions
+are only the defaults of runtime settings (§15).
 
 **Build / flash / debug** (from the repo root on the Mac):
 
@@ -734,18 +735,24 @@ the bottom-button entry; the updater LED by eye.
 
 ## 15. Runtime settings over Bluetooth (`src/config.c`)
 
-Release and debug builds. Settings `invert_x`, `invert_y`, `sensitivity`, `swap_buttons`, `wheel`,
-`wheel_invert`, `wheel_multiplier`, with the mouse.conf options as defaults. A change is saved at once
-(system work queue) with Zephyr settings in the bond storage as `m240/<name>` (int16) and loaded before
-the input modules start; "defaults" deletes the saved values. The input code reads the values per
-event, so changes apply immediately.
+Release and debug builds. Settings `invert_x`, `invert_y`, `sensitivity`, `left_button`,
+`right_button`, `middle_button`, `wheel`, `wheel_invert`, `wheel_multiplier`, with the mouse.conf
+options as defaults. A change is saved at once (system work queue) with Zephyr settings in the bond
+storage as `m240/<name>` (int16) and loaded before the input modules start; "defaults" deletes the
+saved values. The input code reads the values per event, so changes apply immediately.
+
+The bottom button cannot be remapped and always pairs: settings survive firmware updates, so a mouse
+without a pairing button whose host forgot it could only be recovered over SWD. A button set to
+`none` gets no interrupt, so it neither reports nor wakes the mouse.
 
 GATT service `aacb0010-7758-4ab2-a227-5f29afbf6455`, characteristic `aacb0011`, encryption required:
 
-- read: `[1, count]`, then per setting type (0 on/off, 1 number), value, default, min, max (int16 LE
-  each), name and description (each length-prefixed). The host tool (`treefiddy-config -list`,
-  `-get`, `-set`) lists and checks settings from this table, so a new setting needs no host change;
-  keep it under 512 bytes.
+- read: `[1, count]`, then per setting type (0 on/off, 1 number, 2 button function), value, default,
+  min, max (int16 LE each), name and description (each length-prefixed). The host tool
+  (`treefiddy-config -list`, `-get`, `-set`) lists and checks settings from this table, so a new
+  setting of these types needs no host change; it names button functions itself (`enum btn_fn`:
+  0 left, 1 right, 2 middle, 3 pair, 4 none) and shows unknown types as numbers. Keep the table
+  under 512 bytes (459 with the button settings).
 - write: `[index, value LE16]` sets one setting (ATT error 0x13 outside its range, 0x0D for a wrong
   length); `[0xFF]` restores the defaults.
 

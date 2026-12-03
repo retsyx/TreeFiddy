@@ -589,10 +589,12 @@ int main(void)
 	LOG_INF("bluetooth ready, %d bond(s)%s", bonds, pairing_mode ? " -> pairing mode" : "");
 
 	/* A press that woke the mouse was already down when buttons_init() read the buttons, so it
-	 * gave no edge: time the pairing-button hold from here, less what MCUboot has waited */
+	 * gave no edge: time the pairing hold from here, less what MCUboot has waited for the bottom
+	 * button */
 	if (buttons_pair_pressed()) {
-		k_work_reschedule(&pair_hold_work,
-				  K_MSEC(MAX(CONFIG_M240_PAIR_HOLD_MS - BOOT_BUTTON_WAIT_MS, 0)));
+		int waited = buttons_bottom_pressed() ? BOOT_BUTTON_WAIT_MS : 0;
+
+		k_work_reschedule(&pair_hold_work, K_MSEC(MAX(CONFIG_M240_PAIR_HOLD_MS - waited, 0)));
 	}
 
 	battery_fn(NULL);

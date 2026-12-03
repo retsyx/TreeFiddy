@@ -8,10 +8,11 @@
  * firmware updates; "restore defaults" deletes the saved values.
  *
  * Settings service, one characteristic, encrypted link only:
- *  - Read: format (1), option count, then per option: type (0 = on/off, 1 = number), value,
- *    default, minimum, maximum (int16 LE each), name length + name, description length +
- *    description. The host tool lists and checks the options from this table, so adding an option
- *    needs no host change. Keep the table under 512 bytes (ATT attribute limit).
+ *  - Read: format (1), option count, then per option: type (0 = on/off, 1 = number, 2 = button
+ *    function: enum btn_fn, whose names the host tool knows), value, default, minimum, maximum
+ *    (int16 LE each), name length + name, description length + description. The host tool lists
+ *    and checks the options from this table, so adding an option of these types needs no host
+ *    change. Keep the table under 512 bytes (ATT attribute limit).
  *  - Write: option index (uint8) + value (int16 LE) sets one option; 0xFF restores all defaults.
  *
  * The service has fixed handles from CFG_HANDLE on, after all other services in every build, and is
@@ -41,7 +42,7 @@ LOG_MODULE_REGISTER(config, LOG_LEVEL_INF);
 #define KEY_PREFIX   "m240/"
 #define NAME(i)      (opts[i].key + sizeof(KEY_PREFIX) - 1)
 
-enum { TYPE_BOOL, TYPE_NUMBER };
+enum { TYPE_BOOL, TYPE_NUMBER, TYPE_BUTTON };
 
 struct option {
 	const char *key; /* KEY_PREFIX + name */
@@ -52,8 +53,10 @@ struct option {
 
 #define BOOL_OPT(name, desc, kconfig) {KEY_PREFIX name, desc, TYPE_BOOL, IS_ENABLED(kconfig), 0, 1}
 #define NUM_OPT(name, desc, def, min, max) {KEY_PREFIX name, desc, TYPE_NUMBER, def, min, max}
+#define BUTTON_OPT(name, desc, def) {KEY_PREFIX name, desc, TYPE_BUTTON, def, 0, BTN_FN_COUNT - 1}
 
-/* Defaults from mouse.conf; number ranges as in Kconfig */
+/* Defaults from mouse.conf (button functions as numbers from CMakeLists.txt); number ranges as in
+ * Kconfig */
 static const struct option opts[CFG_COUNT] = {
 	[CFG_INVERT_X] = BOOL_OPT("invert_x", "Reverse horizontal cursor movement",
 				  CONFIG_M240_SENSOR_INVERT_X),
@@ -61,8 +64,12 @@ static const struct option opts[CFG_COUNT] = {
 				  CONFIG_M240_SENSOR_INVERT_Y),
 	[CFG_SENSITIVITY] = NUM_OPT("sensitivity", "Cursor speed in % (100 = ~750 CPI)",
 				    CONFIG_M240_SENSITIVITY_PERCENT, 10, 800),
-	[CFG_SWAP_BUTTONS] = BOOL_OPT("swap_buttons", "Swap left and right buttons",
-				      CONFIG_M240_SWAP_BUTTONS),
+	[CFG_LEFT_BUTTON] = BUTTON_OPT("left_button", "What the left button does",
+				       M240_LEFT_BUTTON_FN),
+	[CFG_RIGHT_BUTTON] = BUTTON_OPT("right_button", "What the right button does",
+					M240_RIGHT_BUTTON_FN),
+	[CFG_MIDDLE_BUTTON] = BUTTON_OPT("middle_button", "What the middle (wheel) button does",
+					 M240_MIDDLE_BUTTON_FN),
 	[CFG_WHEEL] = BOOL_OPT("wheel", "Scroll wheel enabled", CONFIG_M240_WHEEL),
 	[CFG_WHEEL_INVERT] = BOOL_OPT("wheel_invert", "Reverse the scroll direction",
 				      CONFIG_M240_WHEEL_INVERT),
@@ -129,6 +136,8 @@ static void set_value(int i, int16_t v)
 	values[i] = v;
 	if (i == CFG_WHEEL) {
 		wheel_set_enabled(v);
+	} else if (opts[i].type == TYPE_BUTTON) {
+		buttons_remap();
 	}
 }
 

@@ -149,12 +149,13 @@ With a [release](#use-a-release) or on another computer, Windows included, run t
 
 ## Change settings over Bluetooth
 
-Cursor and wheel directions, sensitivity, the wheel and the button swap can be changed without rebuilding, on a paired, awake mouse with any Tree Fiddy build (release or debug):
+Cursor and wheel directions, sensitivity, the wheel and what each button does can be changed without rebuilding, on a paired, awake mouse with any Tree Fiddy build (release or debug):
 
 ```
 scripts/config.sh -list                               # settings with values, defaults, ranges, descriptions
 scripts/config.sh -get sensitivity                    # name=value lines (all settings without names)
 scripts/config.sh -set invert_x=on sensitivity=133    # change settings
+scripts/config.sh -set left_button=right right_button=left  # left-handed
 scripts/config.sh -set defaults                       # back to the defaults from mouse.conf
 ```
 
@@ -183,7 +184,7 @@ Edit, then rebuild and flash. Defaults shown. Options with a setting name are on
 | `M240_WHEEL` | y | n = ignore the wheel completely (setting `wheel`) |
 | `M240_WHEEL_INVERT` | n | reverse scrolling (setting `wheel_invert`) |
 | `M240_WHEEL_MULTIPLIER` | 1 | scroll steps sent per notch (setting `wheel_multiplier`) |
-| `M240_SWAP_BUTTONS` | n | swap left/right for left-handed use (setting `swap_buttons`) |
+| `M240_LEFT_BUTTON`, `_RIGHT_BUTTON`, `_MIDDLE_BUTTON` | "left", "right", "middle" | what each button does: `left`, `right`, `middle`, `pair` (hold to pair, as the bottom button) or `none` (settings `left_button`, `right_button`, `middle_button`); the bottom button always pairs |
 | `M240_DEBOUNCE_MS` | 8 | button debounce time |
 | `M240_PAIR_HOLD_MS` | 3000 | pairing-button hold time to enter pairing mode |
 | `M240_DEEP_SLEEP` | y | enter deep sleep when idle (n = stay awake and keep advertising) |

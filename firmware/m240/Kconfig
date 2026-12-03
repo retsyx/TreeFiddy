@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Option definitions for the M240 firmware. Do not edit values here - set them in mouse.conf.
-# The invert, sensitivity, wheel and swap options are the defaults of runtime settings
+# The invert, sensitivity, wheel and button function options are the defaults of runtime settings
 # (src/config.c), which the host tool can change and the mouse stores.
 
 menu "Tree Fiddy"
@@ -72,8 +72,25 @@ config M240_WHEEL_POLL_SLOW_MS
 
 comment "Buttons"
 
-config M240_SWAP_BUTTONS
-	bool "Swap left and right buttons (left-handed use)"
+config M240_LEFT_BUTTON
+	string "What the left button does"
+	default "left"
+	help
+	  left, right or middle (click), pair (hold to enter pairing mode, like the bottom button)
+	  or none (ignored: no click, does not wake the mouse). The bottom button always pairs.
+	  CMakeLists.txt checks the value.
+
+config M240_RIGHT_BUTTON
+	string "What the right button does"
+	default "right"
+	help
+	  As M240_LEFT_BUTTON.
+
+config M240_MIDDLE_BUTTON
+	string "What the middle (wheel) button does"
+	default "middle"
+	help
+	  As M240_LEFT_BUTTON.
 
 config M240_DEBOUNCE_MS
 	int "Button debounce lock-out (ms)"

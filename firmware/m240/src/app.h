@@ -40,7 +40,9 @@ enum cfg_id {
 	CFG_INVERT_X,
 	CFG_INVERT_Y,
 	CFG_SENSITIVITY,      /* percent */
-	CFG_SWAP_BUTTONS,
+	CFG_LEFT_BUTTON,      /* enum btn_fn */
+	CFG_RIGHT_BUTTON,
+	CFG_MIDDLE_BUTTON,
 	CFG_WHEEL,
 	CFG_WHEEL_INVERT,
 	CFG_WHEEL_MULTIPLIER,
@@ -53,9 +55,14 @@ int cfg_get(enum cfg_id id);         /* callable from ISR */
 #define BTN_LEFT   BIT(0)
 #define BTN_RIGHT  BIT(1)
 #define BTN_MIDDLE BIT(2)
+/* What the left, right and middle buttons do (settings); the bottom button always pairs.
+ * Values of the settings: keep the order (CMakeLists.txt and the host tool list the names). */
+enum btn_fn { BTN_FN_LEFT, BTN_FN_RIGHT, BTN_FN_MIDDLE, BTN_FN_PAIR, BTN_FN_NONE, BTN_FN_COUNT };
 int buttons_init(void);
-uint8_t buttons_get(void);           /* debounced HID button mask (L/R/M) */
-bool buttons_pair_pressed(void);     /* pairing button held (debounced) */
+void buttons_remap(void);            /* after a change of the button settings */
+uint8_t buttons_get(void);           /* debounced HID button mask (L/R/M), after the mapping */
+bool buttons_pair_pressed(void);     /* a button that pairs is held (debounced) */
+bool buttons_bottom_pressed(void);   /* the bottom button is held (debounced) */
 void buttons_prepare_sleep(void);
 
 /* ---- wheel.c ---- */
