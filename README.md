@@ -171,7 +171,7 @@ The treefiddy-config tool can be used by any user on the paired computer. To pre
 
 By default, the mouse has no password set. To set the password use the config tool's `set-password` command.
 
-When a password is set password, all configuration changes, including firmware updates, require the password.
+When a password is set, all configuration changes, including firmware updates, require the password.
 
 Re-pairing the mouse removes the password.
 
