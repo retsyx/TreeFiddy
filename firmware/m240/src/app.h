@@ -54,6 +54,7 @@ int cfg_get(enum cfg_id id);         /* callable from ISR */
 #define CFG_KEY_LEN 8
 int cfg_authorize(const uint8_t *key); /* 0 if allowed (no password, or key matches; key NULL
 					* if none was sent), else a BT_GATT_ERR() */
+void cfg_clear_password(void);         /* a new host has paired */
 
 /* ---- buttons.c ---- */
 #define BTN_LEFT   BIT(0)

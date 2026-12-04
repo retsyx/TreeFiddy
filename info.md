@@ -787,8 +787,10 @@ write that changes the mouse carries an 8-byte key: settings writes (`[index, va
   blocks all keys for 1 s, doubling up to 64 s (RAM, so a restart clears it).
 - Every write fits the default ATT MTU (20 bytes), hence the short key: guessing it online is
   hopeless at that rate, and reading it from flash needs SWD, which owns the mouse anyway.
+- Pairing a new host (bonded `pairing_complete`, so only in pairing mode, which needs the pairing
+  button) removes the password: the way out of a forgotten one.
 - Not covered: update mode (`-recover`, physical access) takes any image, and older firmware ignores
-  the password. A forgotten password needs an erase over SWD.
+  the password.
 
 Tested on macOS (2026-12-03, mouse 1 bonded to the Mac): set, change, remove, wrong key and
 back-off, tools before 0.5.0 refused, update refused / done with the password, password kept

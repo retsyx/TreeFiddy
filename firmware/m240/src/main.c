@@ -334,6 +334,7 @@ static void pairing_complete(struct bt_conn *conn, bool bonded)
 	LOG_INF("pairing complete (bonded=%d)", bonded);
 	if (bonded) {
 		pairing_mode = false;
+		cfg_clear_password(); /* the old host's password does not carry over */
 	}
 }
 

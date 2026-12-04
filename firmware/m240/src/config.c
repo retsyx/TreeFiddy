@@ -27,6 +27,8 @@
  * reads stay open. There is no unlocked state: all programs of all users of a computer share its
  * link to the mouse, so the key goes with each write. A wrong key makes the mouse refuse keys for
  * 1 s, doubling with each further wrong key up to 64 s (RAM only); a right one resets that.
+ * Pairing a new host (main.c) removes the password: pairing needs the pairing button, which only
+ * someone holding the mouse can press, so a forgotten password is never a dead end.
  * ATT errors: 0x80 key missing, 0x81 wrong key, 0x82 wait. All writes fit the default ATT MTU.
  *
  * The service has fixed handles from CFG_HANDLE on, after all other services in every build, and is
@@ -210,6 +212,16 @@ static void save_password(bool set)
 	atomic_and(set ? &delete_mask : &save_mask, ~PASSWORD_BIT);
 	atomic_or(set ? &save_mask : &delete_mask, PASSWORD_BIT);
 	k_work_submit(&save_work);
+}
+
+void cfg_clear_password(void)
+{
+	pw_failures = 0;
+	pw_retry_at = 0;
+	if (pw_set) {
+		LOG_INF("new host: password removed");
+		save_password(false);
+	}
 }
 
 static ssize_t read_auth(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf,
