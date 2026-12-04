@@ -4,7 +4,8 @@
 // firmware version and its firmware.
 //
 // Settings (-list, -get, -set) go through the settings service of the paired, connected mouse, the
-// version (-info) through its update service (release builds). Update (-update): the tool tells the
+// version (-info) through its update service (release builds). A password (-set-password,
+// -remove-password; none by default) gates every change: -set, -update and the password itself. Update (-update): the tool tells the
 // mouse to restart into the updater (a separate image that MCUboot starts), uploads the new image to
 // the updater over SMP and restarts the mouse, which keeps its pairing. Recovery (-recover): the
 // mouse is already in update mode (bottom button held while the battery goes in, or no working
@@ -24,12 +25,16 @@ import (
 
 const usageText = `Usage: treefiddy-config -list | -get [name ...] | -set name=value ... | -info
        treefiddy-config -update firmware.bin | -recover firmware.bin
+       treefiddy-config -set-password | -remove-password
 
 Configures a Tree Fiddy mouse over Bluetooth. The mouse must be paired with this computer and
 connected (click or move it first). Changed settings are saved on the mouse at once and kept across
 restarts and firmware updates. firmware.bin comes from scripts/build.sh --release
 (firmware/m240/build/treefiddy-<version>.bin); the mouse keeps working until the upload starts,
 then restarts with the new firmware and keeps its pairing.
+
+With a password set on the mouse, -set, -update and the password options ask for it. Passwords are
+read from the terminal, or one per line from standard input when it is not a terminal.
 
 If the mouse has no working firmware: hold its bottom button while inserting the battery (keep
 holding for 1 s; the LED double-blinks), then use -recover.
@@ -53,6 +58,8 @@ func main() {
 	get := flag.Bool("get", false, "print the named settings, or all of them, as name=value lines")
 	set := flag.Bool("set", false, "change settings given as name=value; \"defaults\" restores the firmware's defaults")
 	info := flag.Bool("info", false, "show the firmware version")
+	setPw := flag.Bool("set-password", false, "set the mouse's password, or change it")
+	removePw := flag.Bool("remove-password", false, "remove the mouse's password")
 	update := flag.Bool("update", false, "install firmware.bin on the paired mouse")
 	recoverMode := flag.Bool("recover", false, "install firmware.bin on a mouse that is already in update mode")
 	id := flag.String("id", "", "with -recover: updater ID (XXXX in \"Tree Fiddy Update XXXX\") when several mice are in update mode")
@@ -65,7 +72,7 @@ func main() {
 	flag.Parse()
 
 	modes := 0
-	for _, m := range []bool{*list, *get, *set, *info, *update, *recoverMode} {
+	for _, m := range []bool{*list, *get, *set, *info, *update, *recoverMode, *setPw, *removePw} {
 		if m {
 			modes++
 		}
@@ -73,8 +80,8 @@ func main() {
 	args := flag.Args()
 	switch {
 	case modes != 1:
-		usageError("use one of -list, -get, -set, -info, -update, -recover")
-	case (*list || *info) && len(args) > 0:
+		usageError("use one of -list, -get, -set, -info, -update, -recover, -set-password, -remove-password")
+	case (*list || *info || *setPw || *removePw) && len(args) > 0:
 		usageError("unexpected arguments: %v", args)
 	case *set && len(args) == 0:
 		usageError("-set needs name=value arguments or defaults")
@@ -97,7 +104,7 @@ func main() {
 	}
 
 	switch {
-	case *list || *get || *set:
+	case *list || *get || *set || *setPw || *removePw:
 		dev := pairedMouse(adapter, *address, configServiceUUID)
 		var err error
 		switch {
@@ -105,8 +112,12 @@ func main() {
 			err = listSettings(dev)
 		case *get:
 			err = getSettings(dev, args)
-		default:
+		case *set:
 			err = setSettings(dev, args)
+		case *setPw:
+			err = setPassword(dev)
+		default:
+			err = removePassword(dev)
 		}
 		releasePairedMouse(dev)
 		if err != nil {
@@ -165,8 +176,13 @@ func updateFirmware(adapter *bluetooth.Adapter, img *firmwareImage, recoverMode 
 		}
 		fmt.Printf("Mouse: Tree Fiddy %s (updater ID %04X)\n", mi.version, mi.updaterID)
 		name = updaterName(mi.updaterID)
+		key, err := unlock(dev)
+		if err != nil {
+			releasePairedMouse(dev)
+			fail("%v", err)
+		}
 		fmt.Println("Restarting the mouse into its updater...")
-		if _, err := mi.control.Write([]byte{cmdEnterUpdater}); err != nil {
+		if _, err := mi.control.Write(append([]byte{cmdEnterUpdater}, key...)); err != nil {
 			releasePairedMouse(dev)
 			fail("sending the update command: %v", err)
 		}

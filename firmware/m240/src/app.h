@@ -50,6 +50,10 @@ enum cfg_id {
 };
 int config_init(void);               /* after hid_init(), before the input modules start */
 int cfg_get(enum cfg_id id);         /* callable from ISR */
+/* Writes that change the mouse carry the key of its password, if it has one (config.c) */
+#define CFG_KEY_LEN 8
+int cfg_authorize(const uint8_t *key); /* 0 if allowed (no password, or key matches; key NULL
+					* if none was sent), else a BT_GATT_ERR() */
 
 /* ---- buttons.c ---- */
 #define BTN_LEFT   BIT(0)

@@ -6,6 +6,7 @@
 #        scripts/config.sh -get [name ...]        settings as name=value lines (all without names)
 #        scripts/config.sh -set name=value ...    change settings; "defaults" restores the defaults
 #        scripts/config.sh -info                  firmware version
+#        scripts/config.sh -set-password          set or change the mouse's password (-remove-password)
 #        scripts/config.sh -h                     all options (firmware updates: scripts/update.sh)
 . "$(dirname "$0")/common.sh"
 case "$(uname -s)-$(uname -m)" in

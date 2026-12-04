@@ -7,7 +7,8 @@
  *  - Info (read): format (1), firmware version major / minor / patch, updater ID (uint16 LE).
  *    The updater advertises as "Tree Fiddy Update %04X" with that ID (firmware/updater).
  *  - Control (write): 0x01 = restart into the updater. The mouse disconnects, sets the retained
- *    boot mode and reboots; MCUboot then starts the updater instead of this firmware.
+ *    boot mode and reboots; MCUboot then starts the updater instead of this firmware. With a
+ *    password set (config.c), its key follows the command.
  * Both require encryption, so only the bonded host can use them.
  */
 #include <zephyr/kernel.h>
@@ -22,6 +23,8 @@
 #include <zephyr/sys/reboot.h>
 #include <hal/nrf_ficr.h>
 #include <app_version.h>
+
+#include "app.h"
 
 LOG_MODULE_REGISTER(update, LOG_LEVEL_INF);
 
@@ -50,11 +53,19 @@ static ssize_t read_info(struct bt_conn *conn, const struct bt_gatt_attr *attr, 
 static ssize_t write_control(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			     const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
 {
-	if (offset != 0 || len != 1) {
+	const uint8_t *p = buf;
+
+	if (offset != 0 || (len != 1 && len != 1 + CFG_KEY_LEN)) {
 		return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
 	}
-	if (((const uint8_t *)buf)[0] != CMD_ENTER_UPDATER) {
+	if (p[0] != CMD_ENTER_UPDATER) {
 		return BT_GATT_ERR(BT_ATT_ERR_VALUE_NOT_ALLOWED);
+	}
+
+	int err = cfg_authorize(len > 1 ? &p[1] : NULL);
+
+	if (err) {
+		return err;
 	}
 	if (!update_conn) {
 		LOG_INF("update requested: restarting into the updater");

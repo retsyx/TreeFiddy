@@ -159,9 +159,13 @@ scripts/config.sh -get sensitivity                    # name=value lines (all se
 scripts/config.sh -set invert_x=on sensitivity=133    # change settings
 scripts/config.sh -set left_button=right right_button=left  # left-handed
 scripts/config.sh -set defaults                       # back to the defaults from mouse.conf
+scripts/config.sh -set-password                       # set or change the mouse's password
+scripts/config.sh -remove-password                    # remove it
 ```
 
 With a [release](#use-a-release) or on another computer, use `treefiddy-config` with the same options. The mouse saves changes at once and keeps them across restarts and firmware updates; erasing the mouse clears them. `-get` prints the form that `-set` takes: `scripts/config.sh -get > my.conf` and `scripts/config.sh -set $(cat my.conf)` save and restore all settings.
+
+**Password.** The mouse has none by default, and then any program on the paired computer can change it. With a password set, `-set`, `-update` and the password options ask for it, so other users of the computer cannot change the settings or the firmware; `-list`, `-get` and `-info` do not ask. The tool reads passwords from the terminal, or one per line from standard input. A forgotten password can only be cleared by erasing the mouse over SWD (`scripts/erase.sh`, then flash). Physical access still gets around it: update mode (`-recover`) accepts any firmware.
 
 ## Helper scripts
 
@@ -170,7 +174,7 @@ With a [release](#use-a-release) or on another computer, use `treefiddy-config` 
 | `scripts/log.sh [lines]` | follow the debug log (debug builds) |
 | `scripts/detach.sh` | release the debugger without unplugging it |
 | `scripts/build-tools.sh` | build `treefiddy-config`, the Bluetooth tool, for all platforms, or only the named binaries (needs Go) |
-| `scripts/config.sh` | run `treefiddy-config` (`-list`, `-get`, `-set`, `-info`, `-h`), building it when needed |
+| `scripts/config.sh` | run `treefiddy-config` (`-list`, `-get`, `-set`, `-info`, `-set-password`, `-remove-password`, `-h`), building it when needed |
 | `scripts/update.sh` | update the paired mouse over Bluetooth with the last release build (`-recover`, or a `.bin`) |
 | `tools/fw.sh` | build + flash in one step (same options as `build.sh`) |
 

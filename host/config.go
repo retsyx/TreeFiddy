@@ -204,7 +204,8 @@ func getSettings(dev bluetooth.Device, names []string) error {
 }
 
 // setSettings applies "name=value" and "defaults" arguments in the order given, after checking all
-// of them, then prints the changed settings as the mouse now has them (-set).
+// of them and asking for the mouse's password if it has one, then prints the changed settings as the
+// mouse now has them (-set).
 func setSettings(dev bluetooth.Device, args []string) error {
 	c, list, err := openSettings(dev)
 	if err != nil {
@@ -235,8 +236,12 @@ func setSettings(dev bluetooth.Device, args []string) error {
 		writes = append(writes, []byte{byte(s.index), byte(v), byte(v >> 8)})
 		changed[s.index] = true
 	}
+	key, err := unlock(dev)
+	if err != nil {
+		return err
+	}
 	for _, w := range writes {
-		if _, err := c.Write(w); err != nil {
+		if _, err := c.Write(append(w, key...)); err != nil {
 			return fmt.Errorf("changing the settings: %w", err)
 		}
 	}

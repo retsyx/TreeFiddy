@@ -770,3 +770,26 @@ services: the cached copy of this service lay inside HID's new range. BlueZ kept
 stored the new database hash) and stopped reconnecting the mouse as HID. Recovery: stop bluetoothd,
 delete `/var/lib/bluetooth/<adapter>/cache/<mouse address>`, start it, connect. Rule: new services go
 after the existing ones, at the same handles in every build.
+
+**Password** (0.5.0; `treefiddy-config -set-password`, `-remove-password`): second characteristic
+`aacb0012` of the same service, appended at `0x83`/`0x84`. Threat: other users and programs on the
+paired computer, which all share its one link to the mouse; so there is no unlocked state, and every
+write that changes the mouse carries an 8-byte key: settings writes (`[index, value, key]`,
+`[0xFF, key]`), the update control (`[0x01, key]`) and the password commands. Reads stay open.
+
+- read: `[1, flags (bit 0 = password set), seconds until keys are accepted again, salt (8)]`; salt =
+  FICR.DEVICEID.
+- write: `[0x01, current key (zeros without a password), new key]` sets or changes, `[0x02, key]`
+  removes, `[0x03, key]` checks. ATT errors 0x80 key missing (what tools before 0.5.0 get), 0x81
+  wrong key, 0x82 waiting.
+- key = PBKDF2-HMAC-SHA256(password, "Tree Fiddy" + salt, 600000 iterations), first 8 bytes, made by
+  the host tool; the mouse keeps only the key (`m240/password`; "defaults" keeps it). Each wrong key
+  blocks all keys for 1 s, doubling up to 64 s (RAM, so a restart clears it).
+- Every write fits the default ATT MTU (20 bytes), hence the short key: guessing it online is
+  hopeless at that rate, and reading it from flash needs SWD, which owns the mouse anyway.
+- Not covered: update mode (`-recover`, physical access) takes any image, and older firmware ignores
+  the password. A forgotten password needs an erase over SWD.
+
+Tested on macOS (2026-12-03, mouse 1 bonded to the Mac): set, change, remove, wrong key and
+back-off, tools before 0.5.0 refused, update refused / done with the password, password kept
+across the update and "defaults". Not tested: Linux, Windows.
